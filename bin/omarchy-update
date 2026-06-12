@@ -53,7 +53,10 @@ cleanup_update() {
   exit "$status"
 }
 
-if [[ -z ${OMARCHY_UPDATE_LOGGED:-} ]]; then
+if [[ -z ${OMARCHY_UPDATE_LOGGED:-} ]] && command -v script >/dev/null 2>&1; then
+  # (command -v guard is omedora's: Fedora needs util-linux-script for
+  # script(1) — it ships in the install baseline, but a missing binary must
+  # degrade to an unlogged update, not abort under set -e.)
   # Keep an untrapped shell as the PTY session leader. If script disappears,
   # its hangup must reach the foreground prompt, not wait on our signal traps.
   # script uses SHELL to interpret this Bash command; restore the caller's
@@ -71,7 +74,13 @@ if ! omarchy-update-lock held; then
   exec omarchy-update-lock run "$0" "$@"
 fi
 
-trap 'echo ""; echo -e "\033[0;31m$(omarchy-i18n update.failed)\n\n$(omarchy-i18n update.failedReview)\n\n$(omarchy-i18n update.failedHelp https://omarchy.org/discord)\033[0m"' ERR
+# Fedora: drop the upstream community line — omedora has no support channel
+# yet (TODO(omedora): wire one in once it exists). Arch trap is unchanged.
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+  trap 'echo ""; echo -e "\033[0;31m$(omarchy-i18n update.failed)\n\n$(omarchy-i18n update.failedReview)\033[0m"' ERR
+else
+  trap 'echo ""; echo -e "\033[0;31m$(omarchy-i18n update.failed)\n\n$(omarchy-i18n update.failedReview)\n\n$(omarchy-i18n update.failedHelp https://omarchy.org/discord)\033[0m"' ERR
+fi
 trap cleanup_update EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT

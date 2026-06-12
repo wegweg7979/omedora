@@ -127,6 +127,9 @@ omarchy-refresh-applications
 # upstream. Documented in omedora/architecture.md.
 if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
   source "$OMARCHY_INSTALL/user/default-apps-fedora.sh"
+  # tuned-ppd has the PowerProfiles D-Bus API but not the powerprofilesctl CLI
+  # omarchy shells out to; install omedora's shim into ~/.local/bin only-if-absent.
+  source "$OMARCHY_INSTALL/user/powerprofilesctl-shim-fedora.sh"
 else
   XDG_CURRENT_DESKTOP= xdg-mime default google-chrome.desktop \
     text/html x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown

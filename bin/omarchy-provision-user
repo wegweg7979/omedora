@@ -121,8 +121,16 @@ if (( first_install )); then
   done
 fi
 omarchy-refresh-applications
-XDG_CURRENT_DESKTOP= xdg-mime default google-chrome.desktop \
-  text/html x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown
+# Fedora coexistence: claim the default browser / mailto handler only when the
+# user has none set (an existing installed default is respected) — see
+# install/user/default-apps-fedora.sh. The Arch branch is byte-identical to
+# upstream. Documented in omedora/architecture.md.
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+  source "$OMARCHY_INSTALL/user/default-apps-fedora.sh"
+else
+  XDG_CURRENT_DESKTOP= xdg-mime default google-chrome.desktop \
+    text/html x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown
+fi
 
 if (( first_install )); then
   mkdir -p "$state_dir/migrations"

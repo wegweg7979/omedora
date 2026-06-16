@@ -10,5 +10,9 @@ fi
 pkill -SIGUSR1 -x kitty
 (( $? <= 1 )) || exit $?
 
+if [[ -f ~/.config/wezterm/wezterm.lua ]]; then
+  touch ~/.config/wezterm/wezterm.lua
+fi
+
 pkill -SIGUSR2 -x ghostty
 (( $? <= 1 ))

@@ -21,6 +21,20 @@ Panel {
   // this map only keeps the panel responsive while BlueZ catches up.
   property var pendingActions: ({})
 
+  // The row whose friendly-name editor is open, by address, plus the text in
+  // it. Both live on the panel, not in the delegate: rows carry primitives
+  // only and the list is rebuilt on every BlueZ report, so a delegate-owned
+  // editor would lose its text — and its focus — the moment a scan landed.
+  // Keying by address rather than by row index means the editor stays with its
+  // device even when the rename it is composing re-sorts the list underneath.
+  property string renameAddress: ""
+  property string renameText: ""
+
+  // Cleared once the field has taken focus. A list rebuild re-runs the
+  // delegate's focus handler, and without this a scan report mid-word would
+  // re-select the text under the caret and the next keystroke would eat it.
+  property bool renamePrefillPending: false
+
   readonly property var adapter: Bluetooth.defaultAdapter
 
   // True while this instance owes BlueZ a StopDiscovery: set when it starts
@@ -93,7 +107,13 @@ Panel {
   readonly property string focusSection: cursor.section
   readonly property int selectedIndex: cursor.index
   readonly property string focusedDeviceKey: cursor.key
-  property bool actionFocused: false
+  // "" when the cursor is on the row itself, otherwise the trailing action it
+  // sits on. A name rather than an index so a row can ask whether the cursor
+  // is on its own button without knowing what order the buttons are in;
+  // actionFocused stays as the "not on the row" question the visuals ask.
+  property string focusedAction: ""
+  readonly property bool actionFocused: focusedAction !== ""
+  readonly property var rowActions: ["rename", "forget"]
   property bool cursorActive: false
   property var expandedDiscoveryGroups: ({})
   readonly property var discoveredRows: Model.discoveryRows(discoveredDevices, expandedDiscoveryGroups, focusedDeviceKey)
@@ -152,13 +172,11 @@ Panel {
     return rows
   }
 
-  // Live BlueZ device behind a row. Rows carry primitives only, so actions
+  // Live BlueZ device behind a row key. Rows carry primitives only, so actions
   // resolve the backend object here rather than holding a wrapper that can
-  // dangle mid-incubation. `devices` is already the raw device array (see the
-  // property declaration), so it is iterated directly.
-  function deviceFor(row) {
-    var key = Model.rowKey(row)
-    if (!key || row.groupKey) return null
+  // dangle mid-incubation.
+  function deviceForKey(key) {
+    if (!key) return null
     var sections = [connectedDevices, knownDevices, discoveredDevices]
     for (var s = 0; s < sections.length; s++) {
       var list = sections[s]
@@ -167,6 +185,19 @@ Panel {
       }
     }
     return null
+  }
+
+  function deviceFor(row) {
+    var key = Model.rowKey(row)
+    if (!key || row.groupKey) return null
+    return deviceForKey(key)
+  }
+
+  // Addressed rather than row-based because the open editor outlives any
+  // particular row: it is keyed by address precisely so a re-sort cannot
+  // strand it.
+  function deviceForAddress(address) {
+    return deviceForKey(String(address || "").toLowerCase())
   }
 
   function toggleDiscoveryGroup(row) {
@@ -334,7 +365,8 @@ Panel {
     var key = Model.rowKey(deviceAt(section, index))
     if (key !== focusedDeviceKey || section !== focusSection || index !== selectedIndex)
       cursor = { key: key, section: section, index: index }
-    actionFocused = action
+    // action names the trailing button under the cursor; false or "" is the row.
+    focusedAction = action || ""
   }
 
   // Keep the address chosen by the user separate from its current list index.
@@ -381,8 +413,12 @@ Panel {
     if (focusSection !== "known" && focusSection !== "connected") return
     var dev = deviceAt(focusSection, selectedIndex)
     if (!dev || !dev.address) return
-    if (delta > 0) actionFocused = true
-    else if (delta < 0) actionFocused = false
+    // Out of the row into its trailing actions — rename, then forget — and
+    // back. Both act on a remembered device, which is why the walk is limited
+    // to the sections that have one.
+    var next = rowActions.indexOf(focusedAction) + (delta > 0 ? 1 : -1)
+    if (next >= rowActions.length) return
+    focusedAction = next < 0 ? "" : rowActions[next]
   }
 
   function activateCursor() {
@@ -391,7 +427,11 @@ Panel {
       toggleBluetooth()
       return
     }
-    if (actionFocused) {
+    if (focusedAction === "rename") {
+      renameSelected()
+      return
+    }
+    if (focusedAction === "forget") {
       deleteSelected()
       return
     }
@@ -415,6 +455,59 @@ Panel {
     }
   }
 
+  // 'r' opens the friendly-name editor on the selected device, the keyboard
+  // route to the same editor the pencil button opens.
+  function renameSelected() {
+    if (!reselectFocusedDevice()) return
+    if (focusSection !== "known" && focusSection !== "connected") return
+    openRenamePrompt(deviceAt(focusSection, selectedIndex))
+  }
+
+  function openRenamePrompt(device) {
+    if (!device || !device.address) return
+    // Reopening the row already being edited keeps what has been typed;
+    // moving to a different device starts from that device's own name.
+    if (renameAddress !== device.address) renameText = Model.friendlyName(device)
+    renamePrefillPending = true
+    renameAddress = device.address
+  }
+
+  function cancelRename() {
+    renameAddress = ""
+  }
+
+  // Writing BlueZ's Alias. The empty string is not a special case we invent:
+  // BlueZ itself restores Alias to the advertised name when it is written one,
+  // so clearing the field IS the reset, with no state of our own to unwind.
+  //
+  // The write waits for commit rather than following the field, because the
+  // lists are sorted by label — a live alias write would re-sort the list, and
+  // carry the editor away, on every keystroke.
+  function commitRename() {
+    var device = deviceForAddress(renameAddress)
+    if (!device) { cancelRename(); return }
+    var next = String(renameText || "").trim()
+    if (next !== Model.friendlyName(device)) device.name = next
+    cancelRename()
+  }
+
+  // The editor cannot outlive its device: forgetting one, or losing it from a
+  // scan, takes the row with it, and a stale address would reopen the editor
+  // on whichever device inherited that row.
+  function syncRenameTarget() {
+    if (renameAddress !== "" && !deviceForAddress(renameAddress)) cancelRename()
+  }
+
+  onRenameAddressChanged: {
+    if (renameAddress !== "") return
+    renameText = ""
+    renamePrefillPending = false
+    // The field held the keyboard; hand it back or j/k/Enter stay dead until
+    // the next click. Same handoff the network panel does when its passphrase
+    // prompt closes.
+    if (opened) Qt.callLater(function() { if (keyCatcher) keyCatcher.forceActiveFocus() })
+  }
+
   // 'x' forgets remembered devices. For connected devices this first
   // disconnects, then removes the BlueZ pairing record via omarchy-bluetooth.
   function deleteSelected() {
@@ -426,6 +519,7 @@ Panel {
   }
 
   onOpenedChanged: {
+    cancelRename()
     if (opened) {
       // Adopt a discovery session that is already running — a popout handoff
       // from another monitor, or one leaked by an instance that could not
@@ -459,7 +553,7 @@ Panel {
       var list = devicesForSection(section)
       for (var i = 0; i < list.length; i++) {
         if (Model.rowKey(list[i]) === focusedDeviceKey) {
-          selectCursor(section, i, section !== "discovered" && actionFocused)
+          selectCursor(section, i, section !== "discovered" && focusedAction)
           return true
         }
       }
@@ -478,6 +572,7 @@ Panel {
   function refreshDeviceCursor() {
     reselectFocusedDevice()
     syncPendingActions()
+    syncRenameTarget()
   }
 
   onDeviceGroupsChanged: Qt.callLater(refreshDeviceCursor)
@@ -663,6 +758,11 @@ Panel {
       function revealDeviceCursor() { Qt.callLater(deviceListView.revealCursor) }
       implicitHeight: column.implicitHeight
       anchors.fill: parent
+      // Freeze the cursor model while a friendly-name editor is open: the
+      // TextField inside owns input until Esc or Enter, or "b" typed into a
+      // device name would toggle the radio off under it.
+      blocked: root.renameAddress !== ""
+
       onMoveRequested: function(dx, dy) {
         if (!root.cursorActive) {
           root.cursorActive = true
@@ -678,6 +778,7 @@ Panel {
       onDeleteRequested: if (root.cursorActive) root.deleteSelected()
       onTextKey: function(t) {
         if (t === "b" || t === "B") root.toggleBluetooth()
+        else if ((t === "r" || t === "R") && root.cursorActive) root.renameSelected()
       }
 
       Column {
@@ -917,6 +1018,19 @@ Panel {
     readonly property bool forgetAvailable: (sectionName === "known" || sectionName === "connected") && !isDiscovered
     readonly property bool showForgetButton: forgetAvailable && (rowMouse.containsMouse || rowSelected)
 
+    // Renaming is offered wherever forgetting is: both write to a device BlueZ
+    // remembers, and an alias set on a device that is only passing through a
+    // scan would go with it when discovery drops it.
+    readonly property bool isRenaming: root.renameAddress !== "" && root.renameAddress === (dev ? dev.address : "")
+    readonly property bool showRenameButton: forgetAvailable && (rowMouse.containsMouse || rowSelected || isRenaming)
+    readonly property bool showActions: showRenameButton || showForgetButton
+    readonly property string defaultName: Model.defaultName(dev)
+
+    // The row proper, without the editor the row grows to hold. rowMouse spans
+    // exactly this, which keeps the click target — and rowContent's centring —
+    // on the device line even while the editor is open below it.
+    readonly property real bodyHeight: rowContent.implicitHeight + Style.spacing.rowPaddingX
+
     hasCursor: rowSelected && !root.actionFocused
     current: isConnected
     foreground: root.bar.foreground
@@ -943,11 +1057,14 @@ Panel {
       return Qt.darker(root.bar.foreground, 1.5)
     }
 
-    implicitHeight: rowContent.implicitHeight + Style.spacing.rowPaddingX
+    implicitHeight: bodyHeight + (isRenaming ? renamePanel.implicitHeight + Style.spacing.rowGap : 0)
 
     MouseArea {
       id: rowMouse
-      anchors.fill: parent
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: parent.top
+      height: row.bodyHeight
       hoverEnabled: true
       acceptedButtons: Qt.LeftButton | Qt.RightButton
       cursorShape: row.dev ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -957,6 +1074,9 @@ Panel {
       }
 
       onClicked: function(mouse) {
+        // A stray click here would otherwise disconnect the very device being
+        // renamed. Enter or the check commits, Esc or the pencil backs out.
+        if (row.isRenaming) return
         root.cursorActive = true
         root.selectCursor(row.sectionName, row.rowIndex, false)
         if (row.dev && row.dev.groupKey) {
@@ -976,7 +1096,7 @@ Panel {
     }
 
     PanelToolTip {
-      visible: row.actionTooltip !== "" && rowMouse.containsMouse && !root.actionFocused
+      visible: row.actionTooltip !== "" && rowMouse.containsMouse && !root.actionFocused && !row.isRenaming
       text: row.actionTooltip
       fontFamily: root.bar.fontFamily
     }
@@ -985,7 +1105,7 @@ Panel {
       id: rowContent
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.verticalCenter: rowMouse.verticalCenter
       anchors.leftMargin: Style.space(10)
       anchors.rightMargin: Style.space(10)
       implicitHeight: Math.max(deviceIcon.implicitHeight, info.implicitHeight, forgetBtn.implicitHeight)
@@ -1006,8 +1126,8 @@ Panel {
         spacing: Style.space(1)
         anchors.left: deviceIcon.right
         anchors.leftMargin: Style.space(10)
-        anchors.right: forgetBtn.visible ? forgetBtn.left : parent.right
-        anchors.rightMargin: forgetBtn.visible ? Style.space(8) : 0
+        anchors.right: row.showActions ? rowButtons.left : parent.right
+        anchors.rightMargin: row.showActions ? Style.space(8) : 0
         anchors.verticalCenter: parent.verticalCenter
 
         Text {
@@ -1033,27 +1153,120 @@ Panel {
         }
       }
 
-      PanelActionButton {
-        id: forgetBtn
+      // Order matches root.rowActions, which is what h/l walks.
+      Row {
+        id: rowButtons
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        visible: row.showForgetButton
-        iconText: "󰅙"
-        tooltipText: Commons.I18n.t("bluetooth.forget")
+        spacing: Style.spacing.xs
+
+        PanelActionButton {
+          id: renameBtn
+          visible: row.showRenameButton
+          iconText: "󰏫"
+          tooltipText: row.isRenaming ? "Cancel" : "Rename"
+          foreground: root.bar.foreground
+          hoverColor: root.bar.foreground
+          fontFamily: root.bar.fontFamily
+          hasCursor: row.rowSelected && root.focusedAction === "rename"
+          HoverHandler {
+            onPointChanged: if (hovered) root.hoverRow(row, renameBtn.mapToGlobal(point.position.x, point.position.y), "rename")
+          }
+          onClicked: {
+            root.cursorActive = true
+            root.selectCursor(row.sectionName, row.rowIndex, "rename")
+            if (row.isRenaming) { root.cancelRename(); return }
+            var dev = root.deviceFor(row.dev)
+            if (!dev) return
+            root.openRenamePrompt(dev)
+          }
+        }
+
+        PanelActionButton {
+          id: forgetBtn
+          visible: row.showForgetButton
+          iconText: "󰅙"
+          tooltipText: Commons.I18n.t("bluetooth.forget")
+          foreground: root.bar.foreground
+          hoverColor: root.bar.foreground
+          fontFamily: root.bar.fontFamily
+          hasCursor: row.rowSelected && root.focusedAction === "forget"
+          HoverHandler {
+            onPointChanged: if (hovered) root.hoverRow(row, forgetBtn.mapToGlobal(point.position.x, point.position.y), "forget")
+          }
+          onClicked: {
+            root.cursorActive = true
+            root.selectCursor(row.sectionName, row.rowIndex, "forget")
+            var dev = root.deviceFor(row.dev)
+            if (!dev) return
+            root.forgetDevice(dev)
+          }
+        }
+      }
+    }
+
+    // Anchored under the row body rather than filling the surface, so the
+    // device line above stays the only clickable part of the row.
+    Item {
+      id: renamePanel
+      visible: row.isRenaming
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: rowMouse.bottom
+      anchors.leftMargin: Style.space(10)
+      anchors.rightMargin: Style.space(10)
+      anchors.topMargin: Style.spacing.rowGap
+      implicitHeight: visible ? Math.max(renameField.implicitHeight, renameConfirm.implicitHeight) : 0
+      height: implicitHeight
+
+      TextField {
+        id: renameField
+        anchors.left: parent.left
+        anchors.right: renameConfirm.left
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.rightMargin: Style.space(6)
+        // The advertised name, so what clearing the field restores is on
+        // screen before it is cleared.
+        placeholderText: row.defaultName !== "" ? row.defaultName : "Device name"
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        foreground: root.bar.foreground
+        horizontalPadding: Style.spacing.controlGap
+        verticalPadding: Style.spacing.controlPaddingY
+        text: row.isRenaming ? root.renameText : ""
+
+        onTextChanged: if (row.isRenaming && text !== root.renameText) root.renameText = text
+        onAccepted: root.commitRename()
+        Keys.onEscapePressed: root.cancelRename()
+
+        // Prefilled and selected on open, so the name can be edited from the
+        // caret or replaced outright — and cleared, which is the reset, in one
+        // keystroke. A list rebuild re-runs this, and discovery reports several
+        // a second: those only restore focus, because reselecting mid-word
+        // would let the next keystroke eat what had been typed.
+        function takeFocus() {
+          if (!visible) return
+          forceActiveFocus()
+          if (!root.renamePrefillPending) return
+          selectAll()
+          root.renamePrefillPending = false
+        }
+
+        onVisibleChanged: if (visible) Qt.callLater(takeFocus)
+        Component.onCompleted: if (visible) Qt.callLater(takeFocus)
+      }
+
+      PanelActionButton {
+        id: renameConfirm
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        iconText: "󰄬"
+        tooltipText: renameField.text.trim() !== "" ? "Save name"
+          : (row.defaultName !== "" ? "Reset to " + row.defaultName : "Reset name")
         foreground: root.bar.foreground
         hoverColor: root.bar.foreground
         fontFamily: root.bar.fontFamily
-        hasCursor: row.rowSelected && root.actionFocused
-        HoverHandler {
-          onPointChanged: if (hovered) root.hoverRow(row, forgetBtn.mapToGlobal(point.position.x, point.position.y), true)
-        }
-        onClicked: {
-          root.cursorActive = true
-          root.selectCursor(row.sectionName, row.rowIndex, true)
-          var dev = root.deviceFor(row.dev)
-          if (!dev) return
-          root.forgetDevice(dev)
-        }
+        onClicked: root.commitRename()
       }
     }
   }

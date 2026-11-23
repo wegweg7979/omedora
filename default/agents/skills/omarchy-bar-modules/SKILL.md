@@ -134,6 +134,24 @@ units; the worked-out contract (config path, key precedence, which keys have an 
 writer, how lenient the parser is) is the "Settings surface" section of this agent's
 fedora-atomic-hurunagus skill.
 
+**The three QML mistakes a live shell catches and the static gates do not.**
+`omarchy plugin validate` exits 0 and `qmllint-qt6` stays silent on all three;
+the journal reports them by file and line right after `omarchy-restart-shell`,
+and each is invisible until the popup is actually opened:
+
+- `ScrollView is not a type` — the popup content needs
+  `import QtQuick.Controls`; `qs.Ui`/`qs.Commons` do not re-export it. Copy the
+  whole import block from `panels/monitor/Panel.qml` instead of guessing.
+- `Cannot specify left, right, horizontalCenter, fill or centerIn anchors for
+  items inside Row. Row will not function.` — a label with a trailing
+  `ToggleSwitch`/`PanelActionButton` anchored to the right edge. The row still
+  renders its items, badly, so the section reads as *empty* rather than broken.
+  Use the hero pattern: an `Item` whose children are anchored to its edges.
+- a `Column` inside the `ScrollView` sized `width: parent.width` — that is the
+  flickable's *content* width, so it collapses to the column's own implicit
+  width and every label truncates (`f…`, `S…`) with a wrapped hint going one
+  word per line. Size it `width: scrollArea.availableWidth` (id the ScrollView).
+
 First-party (in an omarchy/omedora source tree):
 `shell/plugins/panels/<name>/{Panel.qml, manifest.json}` with id
 `omarchy.<name>` plus placement in the default `config/omarchy/shell.json`.
@@ -212,6 +230,28 @@ desktop, verification is tool output (`hyprctl`, `omarchy plugin list`,
 `journalctl -t omarchy-shell`): do not screenshot a screen the user is looking at,
 and do not crop and re-crop it to read a label they can read themselves. Report
 the state change instead.
+
+**Measuring a bar widget from pixels, when the box IS remote.** Two diffs answer
+"did it render" and "is it laid out" with nobody looking at a screen:
+
+- *Does the glyph exist?* `omarchy plugin disable <id>` →
+  `omarchy-restart-shell` → `grim -g "<bar strip>"` → enable → restart → grim
+  again. The bbox of the difference is the glyph's slot (measured: 19x17 px for
+  one icon, nothing else in the bar moving — which also proves the bar reflowed
+  rather than shifted).
+- *Is the popup laid out?* Shoot it open and closed and diff: the change is
+  confined to the card (19.5 % of a 1920x1080 screen for a 380-unit card) and the
+  bbox gives its size — 570x773 px = 380 dialog units at the shell's 1.5 scale,
+  so a card far narrower than the dialog width means the content column
+  collapsed.
+- *Read the text at full resolution* rather than asking a vision model about a
+  whole screen: crop the card bbox with PIL and OCR it, `tesseract <crop> -
+  --psm 6` (upscale 2x first, `-colorspace Gray -normalize`). That is what
+  confirms a truncation fix — the OCR reads `fluid` where it read `f...`.
+
+`omarchy plugin list --json` reports `"active": false` for EVERY enabled bar
+widget, first-party ones included: it is not a failed-to-load signal. `enabled`
+plus a changed bar strip is the evidence.
 
 ## Showing a value beside a bar glyph (icon + text)
 
@@ -326,6 +366,14 @@ has the config: any `backup` line means the payload disagrees with the live
 arrangement (often widget *order* — `omarchy plugin enable` inserts at
 `barWidget.defaultSection`, so align the payload to where enable puts it, or the
 next replay silently reshuffles the bar).
+
+Testing a payload widget — or a changed image command — on a live remote box needs
+no rebuild: the running shell's PATH puts `~/.local/bin` AHEAD of `/usr/bin`, so
+`scp` the plugin dir to `~/.config/omarchy/plugins/<id>/` and the app's CLI to
+`~/.local/bin/`, then `omarchy plugin enable <id> && omarchy-restart-shell`. That
+tests both halves before an image exists. Remove the `~/.local/bin` copies
+afterwards: they shadow the image's command of the same name, and keep shadowing
+it after the image lands.
 
 Only upstream-Omarchy-bound fixes (and genuine Fedora porting work) need the
 omedora tree; if a widget is meant for Omarchy proper, the package tree is the

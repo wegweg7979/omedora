@@ -4,6 +4,33 @@ Verified by a real container build, not by reading docs. Reuse the recipe for an
 Zig desktop app; the numbers below are what a Fedora 45 podman build actually
 returned.
 
+## Wrapping a packaged app in a user-facing toggle (measured on omarchy-hyprglaze)
+
+- **A systemd template unit's `%I` is NOT safe as a CLI argument.** systemd escapes
+  `-` as `/`, so for the instance `<email>`, `%I` expands to
+  `HDMI/A/1` while `%i` is the literal `HDMI-A-1`. Upstream's unit passes `--output
+  %I` with the comment "identical for a plain connector name" — false for every real
+  connector name (HDMI-A-1, DP-1, eDP-1), so the daemon died with
+  `no output named 'HDMI/A/1'` and the unit crash-looped forever
+  (`StartLimitIntervalSec=0` = infinite restarts, so it burns CPU until stopped).
+  Prove the rule with `systemd-escape --unescape HDMI-A-1` → `HDMI/A/1` and
+  `systemd-escape --template=unit@.service HDMI-A-1` → `unit@HDMI\x2dA\x2d1.service`.
+  Fix it in %install with a guarded sed
+  (`sed -i 's|--output %%I|--output %%i|' …` + a grep that FAILS the build if
+  upstream's line stops matching), so the divergence cannot decay silently.
+- **`systemctl --user enable --now <unit>` returns 0 for a unit that dies a moment
+  later.** A wrapper that prints "started" on that exit code lies to the user: the
+  wallpaper never appeared while the command reported success. Wait for the unit to
+  settle (`is-active` in a short loop, ~8s to cover `RestartSec`), and on failure
+  print `systemctl --user show -p Result -p ExecMainStatus` plus
+  `journalctl --user -u <unit> -n 6`, then exit non-zero. Call `reset-failed` on both
+  the start and stop paths so a crash loop can be turned off cleanly and a later
+  start is a genuine attempt.
+- Test such a wrapper against STUB `systemctl`/`hyprctl`/`journalctl` (temp state
+  file, `STUB_START_FAILS=1` to make "start" succeed but never become active) — the
+  failure path is the one that shipped broken, so it needs its own test, and a test
+  flag must be `export`ed to reach the stub.
+
 ## Packing a Zig app as an RPM (measured on hyprglaze, F45)
 
 - **A green COPR build is NOT a runnable artifact: Zig defaults to `-Dcpu=native`.**

@@ -95,6 +95,46 @@ old deployment (whose kernel may predate signing) boots again. That is also why
 an SB-enabled fleet must not rebase onto an unsigned build — the *rollback*
 entry stops booting first.
 
+## A VM that must STAGE an enrollment: the firmware pairing rules
+
+`mokutil` writes the request into firmware variables, so it needs firmware that
+SUPPORTS Secure Boot. With SB merely *disabled in setup* that is true on real
+hardware, which is why the order above works there — and why a VM can fail in two
+ways that look like helper bugs and are not:
+
+- **Plain OVMF has no SB support at all.** With `OVMF_CODE_4M.qcow2` (the
+  non-secboot build), `mokutil --timeout` / `--import` answer **"This system does
+  not support Secure Boot"** and stage nothing. That text is a FIRMWARE fact: it
+  cannot occur on a physical machine (firmware is always SB-capable, SB off
+  included), so treat it as a rig problem, not a defect in the enroll helper.
+  `mokutil --sb-state` separates the two: `SecureBoot disabled` = supported and
+  off, an import will stage; "does not support" = wrong firmware.
+- **OVMF CODE and VARS are a MATCHED PAIR; mixing them hangs the boot.**
+  `OVMF_CODE_4M.secboot.qcow2` + the plain keyless `OVMF_VARS_4M.qcow2` reads as
+  the obvious way to express "SB-capable but not enforcing" and is not: the kernel
+  handoff dies — GRUB prints `Booting '<entry>'` and the frame never advances, which
+  is a hang, not a slow boot. Pair within one build: plain+plain (SB unsupported,
+  above) or secboot+secboot (SB enforcing).
+- **To reach SB ENFORCING with the hurunagus kernel in a VM, the varstore is built
+  with `virt-fw-vars --add-mok` over the secboot varstore** (rig below) — that route
+  is proven. A libvirt domain's nvram lives in root-owned
+  `/var/lib/libvirt/qemu/nvram`, so hand-assembling a keyless secboot varstore there
+  needs the owner; do not improvise one.
+
+**`virsh define` on a RUNNING domain changes only the persistent config** — the
+running instance keeps the firmware it started with, so the edit looks applied in
+the XML you wrote and does nothing in the guest. Compare `virsh dumpxml <dom>`
+(running) with `virsh dumpxml --inactive <dom>` (persistent), then power-cycle to
+apply. Keep a known-good domain XML to define back (the installer repo keeps them
+under `output/vm-xml/`) and revert to it the moment an experiment makes the VM
+worse.
+
+**The enroll helper exits 1 with NO message when stdin is not a terminal.** Its
+`read -rsp` runs under `set -e`, so a non-interactive invocation dies just after
+printing the certificate details. A report of "it just fails" with no error line is
+that, not `mokutil` — run it in a terminal (`/usr/bin/hurunagus-enroll-secure-boot-key`,
+or `ujust enroll-hurunagus-kernel-key` from one) before chasing anything else.
+
 ## Verifying a signed kernel without hardware: the OVMF mini-rig
 
 Proves exactly the links that matter (firmware enforces SB → shim → grub → the

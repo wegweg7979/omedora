@@ -43,7 +43,8 @@ directories are the agent's own work — and only those can be published. That i
 
 - `~/.hermes/scripts/omedora-skill-sync.py` scrubs, writes into
   `~/omedora-inspect/default/agents/skills/<name>/`, and commits locally. It **never
-  pushes** — push, COPR rebuild and rebase stay with the user.
+  pushes** — the push and the host rebase stay with the user (the COPR rebuild follows the
+  push by itself; see the dispatch bullet above).
 - allowlist `~/.hermes/state/omedora-skill-sync/allowlist.txt` (`source -> target-name`;
   a category path like `hyprland/omarchy-bar-modules` maps to a flat payload dir, because
   `omarchy-provision-user` only loops one level). Manifest and per-run reports sit beside it.

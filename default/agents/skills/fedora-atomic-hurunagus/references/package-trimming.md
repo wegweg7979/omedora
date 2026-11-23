@@ -46,6 +46,45 @@ Probe the runtime behaviour read-only instead of reasoning about it:
 `OMARCHY_PKG_DRY_RUN=1 python3 bin/omarchy-ostree/pkg.py add <name>` exits 0 with
 `already baked` / `skipping …` and 1 only when a real run would abort the queue.
 
+## The map's VALUES are the trim's real surface
+
+A migration fails on a FRESH system (not on your dev host, not in CI) when it asks
+for a package the image does not carry: the ostree adder cannot install at runtime,
+so it answers `'<rpm>' is not in the image … bake it into the image build and
+rebase` and exits 1, which aborts the whole chain. Two things follow when you are
+the one removing packages:
+
+- **Check what the map RESOLVES TO, not the Arch name you recognise.** The
+  migration calls `omarchy-pkg-add <arch-name>`; the error names the FEDORA rpm,
+  which can be a `-devel` twin of a runtime package you deliberately kept. Resolve
+  the migration's whole argument list through `build_files/fedora.toml` (mirrored
+  in the image at `/usr/share/omarchy/install/packages/fedora.toml`) and diff the
+  resulting rpms against what you are dropping — a family can be kept in the image
+  at runtime and trimmed only in its `-devel` form.
+- **A `dnf5 remove` trim block is a THIRD removal surface**, separate from
+  `EXCLUDED_PACKAGES` and from `skip` map entries. A package trimmed there is
+  invisible to a grep of the exclusion array, so grep both lists for the resolved
+  rpm.
+
+Diagnose a reported failure read-only, starting at the name in the error — that is
+the end of the chain:
+
+```bash
+python3 - <<'PY'   # Arch name -> Fedora name, straight from the map
+import tomllib; d = tomllib.load(open('build_files/fedora.toml','rb'))
+for n in ('qt6-multimedia',):
+    print(n, '->', d.get(n, {}).get('names', d.get(n, {}).get('source', 'UNMAPPED')))
+PY
+rpm -q <resolved-rpm>                            # host package set == the image's
+grep -n '<resolved-rpm>' build_files/build.sh    # the trim/removal block
+```
+
+A `source = "skip"` entry can never produce this failure (it is withheld and `add`
+exits 0), so the failure always means a MAPPED name whose rpm is missing — the
+lookup above IS the diagnosis. Fix by keeping the package in the image (one line
+out of the trim list, and rewrite the comment that argued for trimming it), or by
+mapping the name to `skip` if nothing at runtime genuinely needs it.
+
 Whichever seam you pick, keep the image's `build_files/fedora.toml`
 **byte-identical** to omedora's `install/packages/fedora.toml` — it is a vendor
 copy with no sync job, so edit the canonical file and re-copy.

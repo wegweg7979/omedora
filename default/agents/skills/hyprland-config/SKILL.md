@@ -133,7 +133,11 @@ other screen even if you focus the clicked monitor first.
   dispatcher names (
   `focusworkspaceoncurrentmonitor`, `workspace 3`) error — you must pass an
   `hl.dsp.*` expression. `focusworkspaceoncurrentmonitor` is **not** exposed in
-  `hl.dsp`, so you cannot reach it this way; use workspace rules instead.
+  `hl.dsp`, so you cannot reach it this way; use workspace rules instead. Quote the whole
+  expression: an unquoted `class:^(app)$` is a bash syntax error before hyprctl ever sees it.
+  A window selector also accepts `address:0x…` (verified with
+  `hl.dsp.window.move({ window = "address:0x…", workspace = N })`) — reach for it when two
+  windows share a class and the class alone is ambiguous.
 - Workspace rules only move empty/new workspaces; an *occupied* workspace already on
   the wrong monitor stays put after `reload` and the `workspace` dispatch follows it.
   To migrate it: `hyprctl dispatch "hl.dsp.workspace.move({ workspace = '2', monitor =
@@ -271,6 +275,19 @@ every window `+default-opacity` and then applies `opacity = "0.985 0.96"`
 `/usr/share/omarchy/default/hypr/apps/<app>.lua` with `-default-opacity`; terminals
 (`apps/terminals.lua`) do NOT opt out.
 
+Two directions, and they are not the same call:
+
+- **Opt an app OUT** of the desktop-wide tag when it should be opaque or carry its own
+  number: `o.window("<class>", { tag = "-default-opacity", opacity = "0.8 0.8" })`.
+- **Opt an app IN** to Omarchy's standard transparency:
+  `o.transparent_window("<class>", "<active> <inactive>")` in
+  `~/.config/hypr/looknfeel.lua` — that file ships this call commented out as the
+  documented example. It tags the window `+transparent-window`, which is what
+  **Appearance → Windows → Window Opacity** then drives, so the app follows the
+  desktop-wide control instead of carrying a private number of its own. Adding or
+  changing the line needs `hyprctl reload config-only`; commenting it out reverts the
+  app to opaque.
+
 Always-on rules when a user asks for a specific opacity:
 
 - **An app's own alpha multiplies with that rule**, so the number they asked for is not what
@@ -290,6 +307,24 @@ Always-on rules when a user asks for a specific opacity:
 - Terminal-side appearance (alpha, fonts, colors) lives in the terminal's own config, which
   survives `omarchy theme set`; a window rule is global to that window class. Layout, gotchas
   and verified commands: [`references/terminal-appearance.md`](references/terminal-appearance.md).
+- **A window rule lands when the window MAPS, not when the config reloads.** After adding or
+  changing a rule for an app, that app's windows have to be reopened (or the app restarted)
+  before it takes effect — never report success from the reload alone, and never restart the
+  user's own windows to prove it.
+- **Verify with `hyprctl clients -j`, not with a screenshot.** The `tags` field is the
+  compositor's own record that a rule matched (`tags=['transparent-window*']`), and a rule
+  that silently failed to apply cannot fake it. Screenshots are a broken instrument here: a
+  `gl enable='yes'` surface answers `virsh screenshot`-style capture with `no surface`, and
+  pixel-diffing a window before/after reported no change even for a rule that HAD matched —
+  so a pixel diff proves nothing in either direction.
+- **Do not try to set a window's opacity from the application on this stack.** Three routes,
+  all dead, each for its own reason: `QWindow::setOpacity` is a no-op on Wayland (the protocol
+  has no per-surface alpha); `hyprctl setprop` / `getprop` are stubbed and answer
+  "unknown request"; and `hl.dsp.window.set_prop({ window = …, prop = "alpha", value = … })`
+  answers `ok` to a property name that cannot exist (`prop = "not_a_prop"`) and to a field
+  that cannot exist (`wibble = 1`) — so its `ok` carries no information whatever, and an app
+  written against it would be lying to itself. When an app needs transparency, delete the
+  app-side attempt and opt the window in from the compositor config instead.
 
 ## Where the palette comes from (and dynamic theming)
 

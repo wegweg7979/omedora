@@ -27,6 +27,10 @@ Use this skill when the user asks to:
 - ask whether the **LAN or wifi is noisy/chatty**, or what is broadcasting on the network
   — `scripts/lan-chatter-census.sh`, baseline and limits in
   [`references/lan-chatter-census.md`](references/lan-chatter-census.md)
+- prepare the box to be **returned or replaced** — collecting the agent's own state
+  (memories, skills, cron, scripts, config, history) into one verifiable archive: the
+  include/exclude inventory, the mount traps and the verification steps are in
+  [`references/pre-swap-backup.md`](references/pre-swap-backup.md)
 
 Not for a single crash with a core dump — that is [`diagnose-crash`](../diagnose-crash/SKILL.md).
 
@@ -188,14 +192,9 @@ them:**
   previously tight baseline); a chronic wanderer never will. On the NAB9, `in0` swings
   56–72 % and `in11` ~14 % — both are unconnected inputs, not 12 V/5 V rails.
 
-Rails are judged against their **own rolling baseline**
-(~8 h), never against assumed nominal values: this board's channels are unlabeled and
-`in8` legitimately sits ~0.2 V under the other 3.3 V channels. **Judge stability before
-drift**: a channel that swings more than ~25% *within its own baseline* is floating or
-unconnected (this board's `in0` alternates between ~344 and ~664 mV), so log it, name it
-in the report as not-alerting, and never raise an alert on it — while a rail that steps
-away from a previously *tight* baseline still fires, because that baseline is tight. Skip
-that gate and one unnamed channel generates a permanent, hourly false "rail drift" alert.
+Rails are judged against their **own rolling baseline** (~8 h), never against assumed
+nominal values: this board's channels are unlabeled and `in8` legitimately sits ~0.2 V
+under the other 3.3 V channels, so a channel is only ever compared with itself.
 `HW_WATCH_FORCE_ALERT=1` exercises the delivery path without touching thresholds.
 
 The live job on `workstation` is `6af4c31a7352` ("workstation hardware health watch

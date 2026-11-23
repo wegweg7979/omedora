@@ -67,10 +67,24 @@ before working on one:
 
 | Alias | Address / notes |
 |-------|-----------------|
-| `workstation` | **This host** (the one agent sessions run on). Desktop chassis, no system battery. Displays: 2x1920x1080 — HDMI-A-2 (Acer V227Q) at 0x0, HDMI-A-1 (Philips 27E1N1200A) at 1920x0. A third panel, an Acer K272HL, is gone but still owns workspace block 0 in `~/.local/state/omarchy/monitor-workspaces`, so the live monitors run on ostree workspace ids 11-20 / 21-30 (each bar still labels its own block 1-10). |
-| `desktop` | .24 |
-| `laptop` | .20 |
-| `mini` | .149 — Intel N100 / DeskMini, on the F44 line |
+| `workstation` | **This host** (the one agent sessions run on). Desktop chassis, no system battery. Displays: 2x1920x1080 — HDMI-A-2 (Acer V227Q) at 0x0, HDMI-A-1 (Philips 27E1N1200A) at 1920x0 — measured 2026-11-21: HDMI-A-1 at **120 Hz**, HDMI-A-2 at **100 Hz**, `vrr False` on both. Hyprland composites both at those rates, which is a fixed GPU cost behind any "why is the iGPU busy" question (measured: the render engine sat at ~28% with huruwave idle and panel-covered). A third panel, an Acer K272HL, is gone but still owns workspace block 0 in `~/.local/state/omarchy/monitor-workspaces`, so the live monitors run on ostree workspace ids 11-20 / 21-30 (each bar still labels its own block 1-10). |
+| `desktop` | .24 — libvirt gid 959, `user` already in the group (verified: `virsh -c qemu:///system list --all` returns a clean empty table). |
+| `laptop` | .20 — the ONE box where the user allows a layered RPM, for Wi-Fi drivers; layering stays forbidden everywhere else. |
+| `mini` | .149 — Intel N100 / DeskMini. **Also on the `hurunagus-hyprland` F45 line** (verified: same image digest as workstation/lounge, `latest.20261118-25f27a6`) — not the F44 silverblue line, libvirt gid 962, `user` **not** in the group → `sudo usermod -aG libvirt user`. |
+
+### workstation silicon (Minisforum Venus NAB9, board `AHBNB`)
+
+- i9-12900HK (Alder Lake-H, 14C/20T), 32 GB DDR4-3200 **SO-DIMM** (2 slots), Iris
+  Xe (Alder Lake-P GT2), 2x I226-V 2.5GbE, Wi-Fi 6E AX210, 1 TB Kingston OM3PGP4 NVMe.
+  The RAM generation comes from the NAB9 spec, not from the host — SPD/DMI needs
+  root (`sudo dmidecode -t 17`), so confirm there before betting on a carry-over.
+- The user runs it in a **deliberate low-power profile** (RAPL PL1 35 W / PL2 45 W,
+  `intel_pstate` EPP `power`). Local benchmark, thermal and sustained-throughput
+  numbers therefore understate the silicon: when comparing this box against other
+  hardware use published spec ratings, not a local run, and do not read the low
+  clocks as a fault.
+- Anything sourced for this box should be checked against DDR5 LGA1851 upgrades:
+  its DDR4 SO-DIMM cannot carry over.
 
 ### workstation display hardware (Minisforum NAB9, Alder Lake-P / Iris Xe)
 
@@ -97,6 +111,25 @@ before working on one:
 - **Rebooting a remote host is blocked from here**: polkit refuses a
   non-interactive ssh reboot and there is no NOPASSWD `systemctl` rule. The user
   has to run reboots on those boxes themselves — do not promise to do it.
+- **`ujust update` needs no sudo here — the recipe is innocent; polkit is the gate.** Verify before claiming otherwise: on these boxes `/usr/share/ublue-os/just/10-update.just` takes its **else** branch (its `uupd.timer` check is `not-found`, and there is no `uupd.service`), which runs plain `rpm-ostree update`, `flatpak update -y` and `distrobox upgrade -a` — no `sudo` anywhere (the `sudo systemctl start uupd.service` line is the other branch, which these hosts never take). What actually blocks a remote run is that an ssh session is not an active seat session, so polkit **refuses instead of prompting**: `error: rpmostreed OS operation Upgrade not allowed for user`, plus `Flatpak system operation Deploy/DeployAppstream not allowed for user`. `rpm-ostree upgrade --check` on its own reports a *different* action (`AutomaticUpdateTrigger not allowed for user`), so do not quote that as the upgrade verdict. In the user's own session it either works or prompts for their password — which is why it behaves for them and not from here. Hand them `ujust update` to run locally rather than trying to elevate.
+- **`ujust update` lies in its default verbosity.** `full` (the default) runs `$command` with no exit-code check and prints `Completed rpm-ostree update` even after `error: ... not allowed for user`; only `minimal` checks `$?`. When verifying an update actually landed, read the output or use `ujust update minimal` — "Completed" is not evidence.
+- **System libvirt access is membership of the `libvirt` group, not a polkit edit.**
+  Both hosts ship `/usr/share/polkit-1/rules.d/50-libvirt.rules` (libvirt group →
+  `org.libvirt.unix.manage` = YES) and the socket is `srw-rw-rw- root root` (0666 —
+  *not* Fedora's usual `root:libvirt 0770`), with no `libvirt*.conf` overrides. So
+  without the group, `qemu:///system` fails as `authentication unavailable: no polkit
+  agent available to authenticate action 'org.libvirt.unix.manage'`; with it, access is
+  granted even from a session whose process groups predate the `usermod` (polkit
+  resolves the group from the user DB), so a re-login is not required. Gids differ per
+  host: 962 on workstation/mini, 959 on lounge.
+- **`virt-manager` is the flatpak, and it can already do `qemu:///system`.**
+  `org.virt_manager.virt-manager` declares `filesystems=/run/libvirt;xdg-run/libvirt`
+  and bundles its own `virsh`, so the end-to-end check is
+  `flatpak run --command=virsh org.virt_manager.virt-manager -c qemu:///system list --all`
+  (verified working on workstation: exit 0, empty table, no polkit error). In the GUI
+  that is the **QEMU/KVM (system)** connection — only system mode can do macvtap/LAN-IP;
+  `qemu:///session` is rootless and cannot bridge (and a Wi-Fi uplink cannot be bridged
+  anyway: 802.11 three-address framing).
 - The desktop shell is `quickshell -n -p /usr/share/omarchy/shell`; its logs come
   from `journalctl -t omarchy-shell`.
 

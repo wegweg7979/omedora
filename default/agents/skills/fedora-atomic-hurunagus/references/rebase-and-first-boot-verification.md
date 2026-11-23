@@ -196,3 +196,70 @@ ownership before blaming the desktop, the image or a migration.
 - Reboots of other hosts are the user's to run: polkit refuses a reboot from a non-interactive ssh
   session (`Access denied as the requested operation requires interactive authentication`) and sudo
   is password-gated, so ask, then verify the booted deployment afterwards.
+
+## 7. A user unit that installs something at first login
+
+An app whose official installer is strictly PER-USER cannot be installed during the container
+build: run as root it clones into `$HERMES_HOME` under `/root`, writes its launcher into
+`/root/.local/bin`, and wires root's shell rc, so no desktop user ever gets the command. Measured on
+hermes-agent's installer, which also silently rejected the flag the image passed (`--no-prompt`; it
+takes `--non-interactive`) because the call ended in `2>/dev/null`. Ship the install as a USER unit
+instead:
+
+```ini
+# system_files/usr/lib/systemd/user/add-<app>.service
+[Unit]
+ConditionPathExists=!%h/.local/bin/<cmd>   # once per user; a failed run retries at next login
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/<app>-provision.sh
+RemainAfterExit=yes
+TimeoutStartSec=30min                      # a first-login install is not a 90-second job
+[Install]
+WantedBy=default.target
+```
+
+plus `systemctl --global enable add-<app>.service` in `phase_base`, AFTER the
+`cp -avf /ctx/system_files/. /` (build.sh:350) — the unit file must already be in the image root.
+
+Rules:
+
+- **`systemctl --global enable` DOES work in the container build** — offline, with no systemd as
+  PID 1. Prove it in the image rather than assuming, and watch for the false negative: enabling an
+  ALREADY-enabled unit prints nothing and creates nothing, which looks exactly like a silent no-op.
+  Test with a unit that is not yet enabled (or a throwaway `WantedBy=default.target` unit).
+- **`After=`/`Wants=network-online.target` in a user unit is a no-op.** That target is
+  system-scope, so the dependency resolves to nothing and the unit starts regardless — podman ships
+  `podman-user-wait-network-online.service` for precisely this reason (it polls
+  `systemctl is-active network-online.target`, i.e. asks the SYSTEM manager). Wait for the network
+  inside the script, bounded, probing the URL the install actually needs, and say so in a comment so
+  the directive is not re-added as an "improvement".
+- **Verify the ExecStart end-to-end before the push**: headless, as a fresh non-root user, in a
+  throwaway container from the real image. This is the one thing CI cannot test — the unit only ever
+  runs on a booted box — and it is cheap:
+
+  ```sh
+  podman run --rm --pull=never --security-opt label=disable \
+    -v ~/hurunagus-hyprland/system_files:/mnt/sf:ro \
+    --entrypoint /bin/bash ghcr.io/wegweg7979/hurunagus-hyprland:latest -c '
+      useradd -m -s /bin/bash tester
+      install -m755 /mnt/sf/usr/libexec/<app>-provision.sh /usr/libexec/
+      su - tester -c /usr/libexec/<app>-provision.sh; echo "exit=$?"
+      ls -l /home/tester/.local/bin/<cmd>          # the unit's marker
+      su - tester -c "command -v <cmd>"'           # reachable from a login shell
+  ```
+
+  `--security-opt label=disable` is required: a plain `-v …:ro` bind mount is denied by SELinux and
+  every `cp` fails with `Permission denied`. Do NOT add `-t`: no controlling terminal is the unit's
+  own condition, so `/dev/tty`-dependent code must fail here rather than only on the user's box.
+  `su - tester` is what makes it real (HOME, PATH, shell rc).
+- **Prove the build step ran from the CI LOG, not from the repo file**:
+  `gh run view --job=<id> --log | grep -a "add-<app>\|Created symlink"` shows the copy into
+  `/usr/lib/systemd/user/` and the symlink under `/etc/systemd/user/default.target.wants/`.
+- **Check the marker on each host before promising "it will install itself".** The unit no-ops
+  wherever `~/.local/bin/<cmd>` already exists (workstation has had `~/.local/bin/hermes` since
+  before the unit shipped), so only boxes without it will provision on their next login — after the
+  new image is applied, which is the user's rebase/reboot to run.
+
+Probe scripts: `scripts/stop-by-cmdline.py`, `scripts/wayland-env.sh` (the latter not needed here —
+this verification is headless by design).

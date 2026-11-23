@@ -4,6 +4,48 @@ The user's own apps go to their own GitHub repo and their own COPR project
 (`<owner>/<app>`), not into the omedora fork. Drive COPR's API v3 with `curl` —
 no `copr-cli` install is needed on an immutable host.
 
+## The path for one of the user's own apps, end to end
+
+The shape to reuse for the next app (each rung has its own section below).
+Confirmed live on **huruwave** (2026-11) — the first app to ride the whole path
+and be played off the booted image:
+
+1. **App repo** — `github.com/<owner>/<app>` carrying `rpm/<app>.spec`.
+2. **COPR project + SCM package** — create with `--chroot fedora-<N>-x86_64`,
+   `add-package-scm` with `--webhook-rebuild on`. Retention keeps the newest
+   build of a published app indefinitely, so the image may depend on the repo
+   forever (read the `auto_prune` note, not the flag's name).
+3. **Prove the spec in a throwaway container of the user's OWN image** before any
+   COPR submit — `%check` must pass with no display, no D-Bus, no scanning.
+4. **Image block** in `build_files/build.sh`, in its own `::group::`, install
+   UNGUARDED and echo the resolved EVR:
+   `copr enable <owner>/<app>` → `dnf5 install -y <app>` → `copr disable <owner>/<app>`.
+   **A runtime dependency that is a stock Fedora package is a separate unguarded
+   `dnf5 install -y` block, never a second COPR** — huruwave draws its spectrum
+   with `cava` straight from the Fedora repo. Nothing new is pulled in at runtime
+   for either block: the app's other deps (mpv, yt-dlp) are already in the image.
+5. **CI green → verify the PUBLISHED image**, not the build log (rung ladder
+   below: run log for the NEVRA, second host's dnf for installability, `podman
+   pull` + look inside for what really shipped).
+   **A green build does not mean YOUR commit**: a project with no webhook and
+   `auto_rebuild: false` builds nothing on push, and a submitted build can succeed
+   while producing the PREVIOUS release from COPR's stale source snapshot — the log's
+   `git checkout`/`Downloading` lines are the only proof of what went in. See
+   `references/copr-stale-source-and-webhook.md` for the diagnosis and the fix.
+6. **Rebase, reboot, then RUN the app.** A green build proves the RPM landed;
+   only playing music out of it proves it works, and that observation comes from
+   the user's own session — ask rather than declaring success from green.
+
+Live census of the shape (2026-11): five own-app COPRs are baked this way —
+**airgraph, huruwave, huru-calendar** (plugin payload), **hyprglaze**, and
+**flea** (the Omarchy file manager, `wegweg7979/flea`, added 2026-11-21 — see
+`references/flea-port.md` for its thin-LTO `%build`, which is the one spec here
+whose upstream profile CANNOT finish inside COPR's 5 h build ceiling). In any
+built image or on a rebased host, `grep -m1 enabled= /etc/yum.repos.d/_copr*wegweg*`
+reads `enabled=0` for all of them and `enabled=1` only for `omedora-4` — the repo
+FILE persists by design (`copr disable` does not remove it), so the `enabled=`
+line is the only signal that matters.
+
 ## Credentials
 
 - The token page is `https://copr.fedorainfracloud.org/api/` (must be logged in;
@@ -81,8 +123,11 @@ large and the token must never reach stdout).
   (`Non-admin cannot disable auto-prunning.`) — leave it out of the create body
   rather than retrying forever; see the retention rules above for why it does
   not matter.
-- **`enable_net: true` is mandatory for a Go package** whose build downloads
-  modules; without it the chroot has no network and `go build` fails.
+- **`enable_net: true` is mandatory for any package whose build downloads** — Go
+  modules, or Rust carrying a `git` dependency (cargo fetches crates.io AND the
+  pinned fork at once); without it the chroot has no network and the build fails.
+  Set it at project creation (`enable_net=True`) and confirm by reading
+  `enable_net: true` back out of the project JSON.
 - Installable check without touching `/etc/yum.repos.d` (tags, `dnf5` here is
   option-order sensitive):
   `dnf5 --setopt=cachedir=<scratch>/dnfcache --repofrompath=<name>,<repo_url>/fedora-45-x86_64/ --repo=<name> repoquery --available --latest-limit=1 --qf '%{location}\n' <pkg>`.
@@ -142,12 +187,172 @@ large and the token must never reach stdout).
 ## SCM package and build
 
 - The SCM `spec` is a path relative to the repo root (`rpm/<app>.spec`).
-- Trigger and poll `GET /api_3/build/<id>`; a fresh SCM build runs about 6–7
-  minutes (`importing → starting → running → succeeded`).
-- The spec's `Source0` must be the tag archive:
-  `%{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz`; it unpacks to
-  `<name>-<version>/`. Pin its sha256 in a `.sources` file AFTER the tag exists —
-  that is a separate commit because the hash cannot be taken before the tag.
+- Trigger and poll `GET /api_3/build/<id>`; a small app's SCM build runs about 6–7
+  minutes (`importing → starting → running → succeeded`). A heavy Rust workspace is
+  10 minutes to hours depending on its release profile — read the ceiling subsection
+  below before promising anyone a duration.
+- The spec's `Source0` is usually the tag archive
+  (`%{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz`, unpacking to
+  `<name>-<version>/`), whose sha256 can only be pinned AFTER the tag exists — a
+  second commit. **When upstream publishes release assets, point `Source0` at the
+  asset instead** (`%{url}/releases/download/v%{version}/<name>-v%{version}.tar.gz`):
+  it is immutable, its hash is knowable immediately, and the packaging repo then
+  needs no tag at all — `create_from_scm(committish="main")` builds the pinned
+  release. rpkg verifies the `.sources` hash while fetching, so a build whose SRPM
+  stage succeeded is proof the hash matched.
+
+### No tag yet — build the SRPM locally and upload it
+
+An SCM/tag build needs the tag to exist on GitHub, and pushing it is the user's
+action (they hand over the COPR, not their `git push`). Do not stall the job on
+that: build a **source RPM from the working tree** and upload it. COPR needs no
+network for an uploaded SRPM (leave `enable_net` off), and `Source0` can keep
+pointing at the tag archive that will exist later.
+
+- Stage the tree with `rsync`-minus-`.git`/`build` into `<name>-<ver>/`, then
+  `tar -czf <name>-<ver>.tar.gz <name>-<ver>`. **Never `git archive`** for this:
+  brand-new packaging files (`pkgbuild/<name>.svg`, the desktop entry) are still
+  untracked, get dropped, and the build fails on a missing icon.
+- **Do not write `<name>.spec.sources` yet.** Its hash is GitHub's tag archive, which
+  cannot be generated before the tag exists; a hash of the local tarball describes a
+  different file and either fails or misleadingly "passes" the first tag build.
+- Report it as what it is: an RPM built from the working tree, matching an
+  UNPUSHED commit, with commit + tag + `bin/spec-sources` left to the user.
+
+### Driving the API from `python-copr` instead of `copr-cli`
+
+`pip install copr` into a scratch venv gives the same API v3 in-process, which is
+the shortest path when `copr-cli` is absent on the immutable host:
+
+```python
+from copr.v3 import Client
+c = Client.create_from_config_file()          # reads ~/.config/copr
+c.project_proxy.add("owner", "app", chroots=["fedora-45-x86_64"],
+                    description=..., instructions="sudo dnf copr enable owner/app",
+                    homepage="https://github.com/owner/app",
+                    contact="<email>", enable_net=False)
+c.build_proxy.create_from_file("owner", "app", "/path/<name>-<ver>-1.fc45.src.rpm")
+```
+
+- **`create_from_file` takes NO `chroots`** (`TypeError: unexpected keyword
+  argument 'chroots'`) — an uploaded SRPM goes to every chroot the project has,
+  so set the project's chroots first.
+- **`project_proxy.add` DOES take `homepage`/`contact`**, so the `copr-cli 2.9`
+  two-step (create, then `project/edit`) is not needed on this path.
+- Project objects are `Munch`: chroots live under `chroot_repos` (dict of
+  chroot → URL), not `chroots`, and there is no `result_urls` — the per-chroot
+  download URL comes from `build_chroot_proxy.get_list(build_id)`.
+- **The SCM route needs no separate package step**: `build_proxy.create_from_scm(
+  owner, project, clone_url=…, committish="main", spec="rpm/<app>.spec",
+  scm_type="git", source_build_method="rpkg")` creates the SCM package when it is
+  missing AND submits the build. `PackageProxy` has **no `add_scm`** in python-copr
+  2.10 (`add`, `edit`, `delete`, `get`, `get_list`, `build` only).
+- `Client` has **no `user_proxy`** (`AttributeError`) — there is no whoami on this
+  path, so prove the token with the first WRITE (project create), never with a read.
+- `c.webhook_proxy.generate(owner, project)` exists and returns
+  `{id, webhook_secret}`, so the URL needs no raw `curl` either. Write the `gh api`
+  body to a JSON file and pass `--input <file>` so the secret never reaches argv or
+  the printed output.
+- `build_proxy.get_list(owner, project)` takes **no `limit`** — pass a build id to
+  `get` instead; `get_list` exists elsewhere (e.g. `build_chroot_proxy`) and its
+  return objects mix `Munch` and plain dicts, so read fields with `obj.get(key)` or
+  `getattr` rather than attribute access.
+- Poll `build_proxy.get(id).state` (`pending → importing → running → succeeded`;
+  ~2 min for a small Qt app from an uploaded SRPM). A fat-LTO Rust app runs for
+  HOURS — poll it, never call it failed on elapsed time.
+- **Watch a long build through its LIVE LOG, not only the state field.** The
+  compressed `builder-live.log.gz` 404s until the build ends, but the UNCOMPRESSED
+  `builder-live.log` beside it answers HTTP 200 the whole way and streams as cargo
+  works. Get the base URL from the API instead of hand-building the path:
+  `c.build_chroot_proxy.get(<build_id>, "<chroot>").result_url` →
+  `https://download.copr.fedorainfracloud.org/results/<owner>/<project>/fedora-45-x86_64/<build_id>-<pkgname>/`,
+  then `curl -sL "$base/builder-live.log"`.
+- **A frozen log is normal, not a wedge.** `cargo` prints `Compiling <crate>` when a
+  crate STARTS, so the tail sits byte-identical while the few huge crates compile and
+  then through the LTO link — measured: `flea-gui`'s link held the log unchanged for
+  over an hour on a COPR builder against ~19 min of silence for the same
+  single-threaded link on this box.  Read the direction of travel from the log's SIZE
+  across two polls, compare that silence with the same build's LOCAL link time, and
+  only call it wedged past a multiple of it — but do not simply out-wait it either:
+  COPR kills every build at a **5-hour ceiling**, and a fat-LTO link can spend that
+  whole budget doing nothing visible. Fix the profile, not the patience (next
+  subsection). `Killed` in the log is the one signal
+  that the build is genuinely over (a tight container `--memory` cap produces it; see
+  the cgroup evidence in `references/flea-port.md`).
+
+### A heavy Rust workspace can eat COPR's whole ceiling — read the release profile first
+
+COPR ends every build at a **5-hour ceiling**: the build is killed, it does not
+finish late. A Rust workspace whose `Cargo.toml` sets
+`[profile.release] lto = true, codegen-units = 1` compiles its crate graph in
+parallel and then LINKS on one thread with all the bitcode in memory — the LINK,
+not the compile, is what blows the budget. Measured on one 637-crate workspace
+(Fedora 45, 8 CPUs): graph ~31 min, final link ~19 min at ~185 % CPU, memory peak
+past a 12 GiB cgroup (OOM-killed there), and on a COPR builder the same build sat
+in `%build` for 2h46m with no further log output and died at the ceiling.
+
+- **Read the profile BEFORE the first submit**: `sed -n '/\[profile/,/^\[/p'
+  Cargo.toml`. `lto = true` together with `codegen-units = 1` is the warning sign.
+- **The lever is a `%build` env override, not a source patch**:
+  `export CARGO_PROFILE_RELEASE_LTO=thin` +
+  `export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`. Same workspace: **10m49s**
+  instead of ~50 min, for binaries ~15–20 % larger (14.0 vs 12.3 MB and 51.6 vs
+  42.0 MB for its two binaries). Upstream itself sets exactly these two variables
+  for its own test harness (its PKGBUILD `check()`), which is the precedent to
+  quote when the divergence is written into the spec header.
+- **This user treats a multi-hour build as a defect, not a fact of life.** When a
+  heavy build threatens the ceiling, propose the cheaper profile at once with the
+  measured numbers instead of waiting out a timeout — they will answer "do it now,
+  it's too long".
+- **Replacing a build whose spec must change: cancel, delete, push, resubmit.**
+  `build_proxy.cancel(<id>)` flips a running build to `canceled` within seconds and
+  it produces no artifact, so there is no NVR conflict; `build_proxy.delete(<id>)`
+  then removes the record, after which the project's package list is EMPTY and the
+  next `create_from_scm(...)` re-creates the SCM package. Never submit the
+  replacement while the old build is still running.
+
+### Never leave two builds at one NVR in the project
+
+An uploaded-SRPM build and a later tag build both land on `<ver>-<rel>.<dist>`
+(only a spec that embeds the commit in `Release` makes NEVRAs unique), and COPR
+keys the stored artifact by that NVR. The two blobs then disagree with the one
+repo metadata entry, and dnf refuses the file outright:
+
+```
+Inconsistent server data, reported file Content-Length: 197273,
+repository metadata states file length: 197044
+>>> Not finished - interrupted by error: Cannot download Packages/h/<name>.rpm:
+    All mirrors were tried
+```
+
+- **Delete the whole PROJECT, not the stale build.** `build_proxy.delete(<id>)`
+  drops the build record while the repo keeps serving the other blob's length —
+  measured, the identical dnf error survived the delete. `project_proxy.delete(owner,
+  project)` then `project_proxy.add(...)` with the same settings and ONE
+  `create_from_scm` from the tag is what produced a repo whose metadata and files
+  agree again. Verify other projects in the org still download before blaming COPR.
+- **The first submit right after a recreate can fail at the SRPM stage** —
+  `Attempt to build SRPM have failed`, the build carries no chroots, its
+  `source_package` is all `None`, and every source-log URL 404s (those are only
+  published once a worker runs). That is transient: re-submit the same
+  `create_from_scm(...)`, and delete the failed record so the project has one build.
+- Prefer choosing the route ONCE per release: if a tag is going to exist, skip the
+  uploaded-SRPM seed entirely and build only from the tag.
+- **A build still RUNNING when the spec must change is the other case** — cancel it
+  first (no artifact, so no NVR conflict), delete its record, then push and resubmit;
+  that order is in the ceiling subsection above. Deleting the whole PROJECT is for the
+  duplicate-artifact case, not for replacing a live build.
+
+### Prove the FILE, not just the metadata
+
+`repoquery` reads metadata and `install --assumeno` resolves deps, so both pass
+while the artifact is unusable — that is exactly how a duplicate-NVR repo stayed
+invisible. Finish by downloading the package on a host that is not the build box:
+
+```bash
+dnf5 -y --refresh --repofrompath=<n>,<repo_url>/fedora-45-x86_64/ --repo=<n> \
+  download <app> --destdir "$OUT" && rpm -qlp "$OUT"/*.x86_64.rpm
+```
 
 ## Releasing: fetch first, and know what a pushed tag commits you to
 
@@ -172,6 +377,13 @@ The tag-archive ritual (`Version:` bump → commit → `git tag` → `bin/spec-s
 - Build order that never fails the source-hash check: spec version + `.sources`
   hash both on `main` before any build imports the tree. A build that imports
   between the two commits fails on the hash, which is noise, not a real failure.
+- **When the release tag exists, submit it as `create_from_scm(committish="v<ver>",
+  spec="rpm/<app>.spec", scm_type="git", source_build_method="rpkg")`** — rpkg then
+  verifies `<app>.spec.sources` while fetching, so a green build is proof the RPM
+  came from the tagged tree. A bare `Push` from the user authorises the whole
+  sequence: commit packaging → push `main` → `git tag -a` → push tag →
+  `bin/spec-sources` → commit the hash → push → submit the tag build. Two commits,
+  and the tag must exist before the second one can be written.
 
 ## RPM URL: read the repo metadata, never guess the path
 
@@ -184,9 +396,12 @@ The tag-archive ritual (`Version:` bump → commit → `git tag` → `bin/spec-s
   `packages.redhat.com/api/pulp-content/public-copr/…` and then to an S3 signed URL on
   the Pulp backend (`storage: pulp`). `curl` needs `-L`; a `curl -I` that shows 301 is a
   file that EXISTS, not a broken URL.
-- `.../fedora-<ver>-x86_64/<name>-<ver>-<rel>.rpm` answers 500. The RPM lives under
-  `Packages/<first-letter>/`; get the exact href from `repodata/repomd.xml` →
-  `primary.xml.gz` → `<location href="Packages/…">`. Follow redirects (`curl -L`).
+- `.../fedora-<ver>-x86_64/<name>-<ver>-<rel>.rpm` answers 500 — and it does so for a
+  package published days ago in the same org, so a 500 from `curl` is never evidence
+  your build failed. The RPM lives under `Packages/<first-letter>/`; get the exact href
+  from `repodata/repomd.xml` → `primary.xml.gz` → `<location href="Packages/…">` and
+  follow redirects (`curl -L`). Cheaper still: let dnf read the metadata —
+  `repoquery` to prove it is there, `install --assumeno` to prove the deps resolve.
 - **The results directory is neither a repo nor a scrapeable index.** Under
   `copr-be.cloud.fedoraproject.org/results/<owner>/<project>/<chroot>/` the RPMs sit in
   `Packages/<first-letter>/`, and the sibling entries are **per-build directories**
@@ -248,6 +463,23 @@ podman run --rm -v "$PWD":/src:ro -v "$SCRATCH:/rpmbuild" --security-opt label=d
   BuildRequires `qt6-qtbase-devel` + `qt6-qtdeclarative-devel` — Qt Quick Controls
   and the Material style live inside `qt6-qtdeclarative` on Fedora 44/45; there is
   no `qt6-qtquickcontrols2` package any more.
+- **A CMake app uses the macros, not the repo's `bin/build`:** `%cmake
+  -DCMAKE_BUILD_TYPE=Release` + `%cmake_build`, install from
+  `%{_vpath_builddir}/<name>`, and `%ctest` in `%check` (it runs inside the cmake
+  build dir; `CMakeLists` can pin the display per test with
+  `set_tests_properties(<t> PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)`).
+- **The icon file name IS the app id.** An app that calls
+  `setDesktopFileName("<name>")` + `QIcon::fromTheme("<name>")` gets no icon
+  unless the package installs one named exactly `<name>`:`install -D -m 0644
+  pkgbuild/<name>.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/<name>.svg`.
+  Author a small SVG beside the `.desktop` file — a PNG sitting in the repo root
+  is usually a README screenshot (check with `file`), not something to install.
+- **Build in the user's own image when it is already on disk** (`podman images |
+  grep hurunagus`), not a bare `fedora:<N>`: install `rpm-build cmake gcc-c++ make
+  desktop-file-utils qt6-qtbase-devel qt6-qtdeclarative-devel` into a throwaway
+  container of that image, then `rpmbuild -ba --define "_topdir /work" <spec>`.
+  It needs no pull, and it proves the spec against the exact Qt/userland the image
+  ships — including that `%check` really runs (`1/1 Test #1 … Passed`).
 
 ## Do not install the RPM on the host
 
@@ -331,9 +563,21 @@ image consumes, rather than trusting the green COPR build.
 
 ## After the image CI goes green: verify the PUBLISHED image
 
-A green image build only proves the steps ran. Pull the artifact and look inside
-it — that is how you catch an app COPR left enabled, a payload file that never
-landed, or a unit shipped without its enablement:
+A green image build only proves the steps ran. Verification is a LADDER — use the
+cheapest rung that answers the question:
+
+1. **The run log, for what installed and at which NEVRA.** `gh run view <id> --log
+   > <scratch>/run.log`, then grep for the install block's own echo line
+   (`grep 'installed: ' run.log`) — it prints the resolved EVR
+   (`huruwave installed: huruwave-0.1.0-1.fc45`) beside the dnf download line, so
+   one grep proves the step ran, from which repo, at which version. Write the log
+   to a FILE first: piping `gh run view --log` straight into `head`/`grep` can die
+   on SIGPIPE and read as an empty log.
+2. **A second host's dnf, for the artifact being installable** (`dnf5 --refresh
+   --repofrompath … download`).
+3. **`podman pull` + a look inside, for what the published image really ships** —
+   the only rung that catches an app COPR left enabled, a payload file that never
+   landed, or a unit shipped without its enablement:
 
 ```bash
 podman pull -q ghcr.io/wegweg7979/hurunagus-hyprland:latest

@@ -184,9 +184,32 @@ large and the token must never reach stdout).
   events[]=push -F active=true`). A `last_response.code == 200` on the first ping
   is the proof it points somewhere real.
 
+## Submitting without a venv (stdlib only)
+
+`POST /api_3/build/create/scm` with `{ownername, projectname, scm_type: "git",
+clone_url, committish, spec, source_build_method: "rpkg"}` over stdlib `urllib`,
+basic-auth as `login`+`token`, is the whole submission — `scripts/copr-submit.py`
+reads `~/.config/copr` itself and never prints the token. Prefer it to a scratch
+venv: the pruner can remove one mid-session, and `copr-cli` 2.9's `create` lacks
+`--homepage`/`--contact` anyway.
+
+Progress needs NO credentials at all — `/api_3/build/list?ownername=..&projectname=..&limit=..`
+is public (`scripts/copr-watch.py` polls it and exits on the first terminal state).
+Two shapes to expect there: `ended_on` is an **epoch int**, not a string, and a
+project whose JSON reports `scm_repo_url: None` has **no webhook**, so a tag push
+triggers nothing — an explicit call is always required.
+
 ## SCM package and build
 
 - The SCM `spec` is a path relative to the repo root (`rpm/<app>.spec`).
+- **The SCM build does not gate on your `.sources` hash the way a local container
+  build does.** At import, `rpkg` downloads `Source0` into COPR's own lookaside
+  (`…/repo/pkgs/<owner>/<project>/<pkg>/<pkg>-<ver>.tar.gz/md5/<md5>/…`) and the
+  worker then fetches THAT copy — measured on a tag whose tree still carried the
+  previous release's hash, which built fine and produced the right NEVRA. So a
+  drifted `.sources` is not the thing to debug when an SCM build looks wrong: read
+  the import line and the NEVRA (below), and keep `.sources` correct because it is
+  what makes the LOCAL/container proof meaningful.
 - Trigger and poll `GET /api_3/build/<id>`; a small app's SCM build runs about 6–7
   minutes (`importing → starting → running → succeeded`). A heavy Rust workspace is
   10 minutes to hours depending on its release profile — read the ceiling subsection
@@ -384,6 +407,14 @@ The tag-archive ritual (`Version:` bump → commit → `git tag` → `bin/spec-s
   sequence: commit packaging → push `main` → `git tag -a` → push tag →
   `bin/spec-sources` → commit the hash → push → submit the tag build. Two commits,
   and the tag must exist before the second one can be written.
+- **Tag the CODE commit, never the `.sources` pin commit.** The pin's value IS the tag
+  archive's hash, so a tag sitting on the pin commit contains its own hash — circular, and
+  no archive can ever match it. Order: bump spec → commit → fetch + push `main` →
+  `git tag -a v<ver>` on that code commit → push the tag → `bin/spec-sources` → commit the
+  pin → push. If a push in the middle was rejected (their web-UI commit landed), rebase and
+  re-tag rather than tagging the pin; and when a pin is already PUSHED and wrong, correct it
+  with a FORWARD commit — amending a pushed commit makes the next push a divergence and it
+  is refused again, which reads as a broken remote.
 
 ## RPM URL: read the repo metadata, never guess the path
 
@@ -600,6 +631,31 @@ podman run --rm --entrypoint bash ghcr.io/wegweg7979/hurunagus-hyprland:latest -
   build makes the workflow's concurrency group CANCEL the first
   (`Canceling since a higher priority waiting request …`). Read `gh run list` and
   confirm the sha you care about, rather than the newest run's exit code.
+- **`gh run watch`/`gh run view` WITHOUT `-R` reads the wrong repo and looks like a
+  failed build.** Run from the app's own checkout, `gh run watch <id>` answers
+  `failed to get run: HTTP 404: Not Found` in three seconds while the run is
+  perfectly healthy — a watcher that dies instantly and reads as a red build.
+  Always `-R <owner>/<image-repo>`. (The same call also fails if the id belongs to
+  another repo, which is exactly this case, so the error is honest about nothing.)
+- **The image workflow's build carries `--cache-to <bare repo ref>`, so a CACHE-push
+  failure kills the whole run.** Measured: `Error: failed pushing cache to
+  ghcr.io/…: … locating image with ID «sha»: image not known` →
+  `error: recipe «build» failed with exit code 125` — after four minutes of a good
+  build, and with Tag Image / Push To GHCR / Sign then SKIPPED, so **nothing was
+  published at all** and the failure named a cache blob rather than the image. It
+  was transient: `gh run rerun <id> -R <repo> --failed` went green in 13m37s with
+  the same commit. Grep the failed log for `cache` before suspecting any app block,
+  and re-run rather than editing `build.sh`.
+- `podman pull` of a full bootc image can outlast a foreground tool call; run the
+  pull-and-look-inside as a tracked background job and read its result when it lands.
+
+- **Prove the FEATURE, not the version.** The NEVRA proves which release shipped, never
+  that the new code did: run the app's own surface inside the container (its `--status`, or
+  whatever flag the change added) and read the NEW line — a setting honoured under an env
+  seam (`<APP>_<SETTING>=… <app> --status`) proves the branch even with no hardware to
+  exercise it. For a Qt app, `strings | grep '<new UI text>'` finds NOTHING when that string
+  goes through `qsTr` (translation strings are stored UTF-16) — grep the UTF-16LE bytes, or
+  take the C++ symbols (`grep -i <newinvokable>`) as the cheaper signal.
 
 ### Traps hit while verifying the install in a container
 
@@ -611,7 +667,11 @@ podman run --rm --entrypoint bash ghcr.io/wegweg7979/hurunagus-hyprland:latest -
 - Bind-mounting a **symlink** into the container fails
   (`statfs …: no such file or directory`); pass the target file or recreate the
   link with `ln -s` inside.
-- A `podman run` whose stdout is piped into `head`/`tail` can die on SIGPIPE and
-  look as if it produced no output at all, and a multi-line `bash -c '…'` payload
-  loses its newlines easily. Write the check to a file, mount it, redirect the
-  output to a file on a mounted dir, then read that file.
+- **Feed the check to the container on STDIN; never bind-mount a script you just wrote.**
+  `podman run --rm -i --entrypoint bash <img> -s < check.sh`. A file written by the agent
+  carries no execute bit AND an unlabelled bind mount is refused by SELinux — both answer
+  `Permission denied`, so the two causes are easy to conflate (and no `:z` relabelling is
+  needed at all once the script arrives on stdin). stdin also keeps a multi-line payload's
+  newlines, which a nested `bash -c '…'` loses. Print the result, or write it to a file on
+  a mounted dir, rather than piping `podman run` into `head`/`tail` (SIGPIPE can make it
+  look as if it produced no output).

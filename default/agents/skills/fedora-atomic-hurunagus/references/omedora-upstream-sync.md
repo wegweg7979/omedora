@@ -9,7 +9,11 @@ so the fork's version — not upstream's — is what the images consume.
 ## Procedure (in this order)
 
 1. **Survey read-only.** `git fetch --no-tags https://github.com/AndrewGaspar/omedora.git omedora-4`
-   writes `FETCH_HEAD` only — no remote, no branch, nothing in the user's clone config.
+   writes `FETCH_HEAD` only — no remote, no branch, nothing in the user's clone config. A
+   divergence analysis needs BOTH tips addressable by name for the whole session, so fetch each
+   side into a plain local ref — `git fetch --no-tags <url> omedora-4:refs/upstream/omedora-4` —
+   which does the same job without writing config into the inspection clone. `git remote add
+   upstream` + fetch also works, at the cost of a remote in a clone the user treats as expendable.
 2. **Read upstream's `omedora/CHANGELOG.md` first.** One `## vX.Y.Z — date (Omarchy A.B.C)`
    section per release, each with a prose digest plus the commit list; that IS the summary
    (per-commit subjects are ~60% unprefixed noise and the history includes vendored Omarchy
@@ -29,19 +33,66 @@ so the fork's version — not upstream's — is what the images consume.
    triggers are checked (SKILL.md §"Pushing a work branch"); the default branch is untouchable
    from a side branch, but stop before anything that PUBLISHES.
 
+## First ask: is the ahead/behind count real? (`git cherry`)
+
+GitHub's "This branch is N commits ahead of and M commits behind `<upstream>`" is a **history**
+delta, not a content delta, and it inflates enormously when upstream rewrites its own line. Settle
+that before measuring anything else:
+
+- Reproduce the count: `git rev-list --left-right --count upstream/<b>...origin/<b>` (left = behind,
+  right = ahead). It matches GitHub exactly, so a disagreement means the wrong upstream ref.
+- `git cherry -v <upstream> <ours> | awk '{print $1}' | sort | uniq -c` — `-` is a commit whose patch
+  is **already** on the other side (same content, different hash), `+` is genuinely new work. Run
+  the mirror image for the other direction.
+
+A branch reading 368 ahead / 360 behind decomposed to **50 real fork commits and 42 real upstream
+commits**: 318 of each count was the same patch under a rewritten hash, because upstream
+re-committed its whole release line (its copies of commits the fork already had carried later
+dates with identical subjects). **The recovery from that shape is
+`git rebase --onto <upstream> <merge-base> <our-branch>` and let the duplicates land empty — never
+a merge, which replays every one of the 368 patches.**
+
+Classify from the two unique lists, not from the branch tips (all listings via files, `LC_ALL=C`):
+
+- **Path presence.** `git ls-tree -r --name-only <rev> | sort > side.txt` for the merge base, ours
+  and upstream; then `comm -23 ours.txt theirs.txt` (fork-only) and `comm -13 ours.txt theirs.txt`
+  (upstream-only). Split each of those against `base.txt` with a second `comm`: a fork-only path
+  present at base is something the fork DELETED (the prune re-assert list), absent at base is fork
+  payload; upstream-only follows the same split into "we dropped it" vs "upstream added it".
+- **Attribute modified files to a side.** Take `awk '$1=="M"{print $2}'` from
+  `git diff --name-status upstream ours`, and intersect it with the union of
+  `git diff-tree -r --no-commit-id --name-only <hash>` over each side's `git cherry` list. Files hit
+  by both sets are the real conflict surface — 14 files out of 592 changed in that survey — and
+  14 is the number to hand the user, not the raw diffstat, because the other 578 are one side's own
+  work.
+- **Same subject, different patch.** A subject can appear in both unique lists: each project
+  implemented the same feature independently. Call it out as the one place where "take upstream's
+  version" is not automatic — the fork's copy carries its own call sites.
+
 ## Measurement traps (these produced wrong numbers once)
 
 - **Never count a git listing that came back through a tool capture.** A
   `git diff --name-only` over a 3-month upstream delta is thousands of lines and the capture
   truncates it, so `set(...split("\n"))` silently undercounts — that is how "357 files changed
   on both sides" was reported when the real figure is **828**. Write listings to a file (or run
-  inside a script with `capture_output=True`) and count from disk.
+  inside a script with `capture_output=True`) and count from disk. Assert the size of every path
+  set in the SAME command that builds it (`git ls-tree -r --name-only <rev> | wc -l`): a truncated
+  capture of a 5572-path tree came back as 1382 entries, and every set-membership conclusion drawn
+  from it looked plausible while being wrong. Do the set arithmetic with the shell's own `comm` on
+  files the shell wrote rather than a set assembled in the agent's head, and `export LC_ALL=C` with
+  a matching `sort` on both inputs first — otherwise `comm` prints `file 1 is not in sorted order`
+  and still exits 0 with wrong counts.
 - **Never fan out parallel git commands against one clone.** 40 concurrently-issued git calls
   on a single worktree race on `.git/index.lock` (`fatal: Unable to create ... index.lock`) and
   half of them fail — and the partial failures hide which numbers are trustworthy.
 - **Do not parse `git cat-file --batch` by hand.** Its header size is BYTES, not lines, so
   line-based body accounting walks off into unrelated records. To read many files at a revision,
   `git archive <rev> <dir>` and `tar -x` into a temp dir, then read them normally.
+- **`git log` with many hashes walks the whole history unless you pass `--no-walk`.**
+  `git log --format='%s' $(cat refs.txt)` reads the hashes as revision arguments ("everything
+  reachable from any of these") and dumps thousands of vendored Omarchy commits, wrecking the
+  output budget; `git log --no-walk --format='%s' $(cat refs.txt)` prints exactly the listed
+  commits. Same for `--format='%an'` when you want the authors of a specific set.
 - **`git diff --name-only <tag>...<branch>` direction matters.** `HEAD...origin/main` in a
   `git status` sense is not `git diff --stat A B`; state which side is which before quoting a
   number.
@@ -60,6 +111,9 @@ The daily `Sync translations` workflow being red is an upstream bot job, not a s
 release is unfinished — read `Test` / `COPR build` conclusions instead.
 
 ## Decision rule: merge or re-port?
+
+Check `git cherry` first (see the section above): when either count is mostly patch-id duplicates,
+the numbers say nothing about content and `rebase --onto` is the whole answer.
 
 Measure, then choose. If pure-fork commits are few and both-sides files are many, **re-port as a
 thin delta on the tag; do not merge.** Merging buys you the fork's unique work at the price of
@@ -214,7 +268,8 @@ inside strings) — validate by dropping only comment-ONLY lines, then parse.
 ## Where the 4.5 port got to
 
 Branch `omedora-4.5` — **twelve commits on tag `v0.3.0-beta.1` (`5ecb9a6`), pushed to `origin`
-(`3d3e8a85b`); `omedora-4` still at `2c68f335`, untouched.** All seven phases are done, and the
+(`3d3e8a85b`); `omedora-4` still at `2c68f335` at the time, and later carrying the same port
+(see "the 4.5 line" below).** All seven phases are done, and the
 COPR side is done with them: dispatching `copr-build.yml` on the branch with an explicit package
 list published all eight names for f44+f45 (`omedora`/`omedora-settings` at
 `0.3.0~beta.1-1.202611111733gite6cd77e`, plus `omasnap 1.24.0 owe 0.2.12 hype 0.6.0
@@ -230,8 +285,8 @@ the baked apps present, `omarchy update` succeeding), a second boot of the repub
 **full migration queue to the end** - so the 4.5 base is proven on real boot with migrations complete,
 not just in CI. Remaining: rolling the other boxes over (pending, user's),
 and the fork's own `omedora-4` branch
-still sits on base 4.0.6 / `0.2.0-beta.9` while the COPR publishes 4.5 — deciding how
-the branch line catches up is an open question, not a pending task.
+has since carried the same 4.5 port (tip `b67bd92b8`), which lands it on the same base as
+upstream's `omedora-4` — see the section below.
 
 - `phase 1` — carried as-is: `bin/omarchy-ostree/{update,update-available,pkg.py}`,
   `bin/omarchy-system-{logout,reboot,shutdown}`, `test/shell.d/ostree-update-available-test.sh`;
@@ -523,3 +578,39 @@ Right Alt push-to-talk) with the install shims retired; Ctrl+brightness drives t
 backlight; Alt+Shift+Tab cycles backwards; installs no longer join the docker group; F44+F45
 supported incl. in-place 44→45; kitty 0.50.0; Nov HypXR snapshots (which the fork's COPR
 prunes).
+
+### The 4.5 line: upstream rewrote `omedora-4` (2026-11-22)
+
+Both repos now run the same branch name on the same 4.5 base, so staying current is
+`rebase --onto`, never a merge. Survey of the fork's `omedora-4` (`b67bd92b8`) against
+`AndrewGaspar/omedora:omedora-4` (`6040d2171`), merge base `76e11b4f4`: **368 ahead / 360
+behind**, which decomposed to **50 real fork commits and 42 real upstream commits** (318
+duplicates in each direction — see the `git cherry` section; upstream re-committed its whole
+line on Nov 22, same subjects, later dates, new hashes).
+
+- The fork's 50 = the phases 1–6 port, the fix/test train for what the prune left dangling,
+  and the four `docs(agents/skills)` syncs. Upstream's 42 = the HypXRland/XR packaging wave
+  (51 new files under `omedora/packaging/`), the mise no-AI-coding-agent policy
+  (`filter-mise-tools.sh` + `mise-tools-fedora.list`), Install > Service > Notion, quickshell
+  → `2b4501a` with Omarchy's Qt 6.11 load patch, the base-pin rotation to `ac2690cd`, and two
+  update-lifecycle fixes (restart a stale shell before migrations; keep a replaced Hyprland
+  from reloading the new config).
+- **The merge surface is 14 files out of 592 changed between the tips**: `.github/workflows/test.yml`,
+  `bin/omarchy-update`, `default/omarchy/omarchy-menu.jsonc`, `install/packages/fedora.toml`,
+  `install/user/nvim-fedora.sh`, `omedora/architecture.md`,
+  `omedora/packaging/copr/{build-repo.sh,omedora-settings.spec,quickshell.spec}`,
+  `shell/plugins/menu/MenuModel.js`, and `test/{archism-gating,byte-identity,nvim-fedora,upgrade-to-4}-test.sh`.
+  Four of them are policy calls, not text conflicts: adopt their XR wave or keep the prune;
+  adopt their mise agent filtering; take their nvim pin bump; adopt Notion.
+- **`quickshell.spec`: take upstream's body and keep the fork's `-DDISTRIBUTOR`.** Their
+  `2b4501a` + `load_qtquick_611.patch` is load-bearing on Qt 6.12 (the patch is what
+  `shell.qml`'s `//@ pragma OmarchyLoadPatch` expects); the DISTRIBUTOR line is the same
+  identity trap as `bin/omedora-copr`.
+- **`bin/omarchy-update`: take both** — the fork's `fedora-ostree` exec dispatch at the top and
+  upstream's stale-shell restart between `omarchy-update-system-pkgs` and `omarchy-migrate`.
+- **`test/byte-identity-test.sh` is never hand-merged** (it holds the exact upstream text each
+  modification replaces, so a bad merge silently weakens the audit) — re-derive it from the
+  merged tree, then re-run the L1 suite.
+- Plan docs written for this survey (uncommitted, in `~/omedora-inspect`):
+  `PLAN-upstream-delta.md`, `PLAN-upstream-overlap.md`; per-file net diffs in
+  `~/.hermes/cache/scratch/omedora-delta/`.

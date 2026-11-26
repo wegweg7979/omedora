@@ -18,6 +18,10 @@ the tasks that need it instead of on every turn.
 - **hurubase** — the safe rebase helper: `~/Documents/GitHub/hurunagus-rebase`,
   standalone and deliberately NOT inside omedora, because not every hurunagus
   variant ships omarchy/omedora, so nothing in it may call `omarchy-*`.
+- **omarchybazzite** — the same Omarchy desktop on a **Bazzite** base
+  (`ghcr.io/ublue-os/bazzite`, CachyOS kernel) instead of ublue base-main.
+  Checkout `/var/home/user/OmarchyBazzite`, published as
+  `ghcr.io/wegweg7979/omarchybazzite:latest`; boot-verified working.
 
 ## Disk layout (which checkout is which)
 
@@ -27,10 +31,25 @@ the tasks that need it instead of on every turn.
 | `~/Documents/GitHub/hurunagus-silverblue` | The mini box's line (Silverblue + Niri + DMS). |
 | `/var/home/user/omedora-inspect` | omedora source used for inspection/porting. |
 | `~/Documents/GitHub/hurunagus-rebase` | hurubase, standalone helper repo. |
+| `/var/home/user/OmarchyBazzite` | Omarchy-on-Bazzite variant (Vocabulary). |
 
 The SKILL.md "user's 7 repos" table carries the full repo list; the gotcha about
 TWO hurunagus-hyprland clones (and how to tell which one built the running host)
 is there too — read it before editing any checkout.
+
+### omarchybazzite: what the image actually contains (read off the image)
+
+- **No human user.** `/etc/passwd` has no uid ≥ 1000, and `disk_config/disk.toml`
+  customises only the filesystem — so a qcow2 built from that config alone boots to
+  SDDM with nobody able to log in. Inject a test user through a throwaway BIB
+  config kept in gitignored `output/`, never through a repo edit (recipe in
+  `references/virtualization-host.md`).
+- **SDDM is the enabled display-manager**, and the session file it offers is
+  `hurunagus.desktop` (Bazzite's `gnome.desktop` is there too) — so an autologin
+  entry needs `Session=hurunagus`.
+- Still a bootc/ostree image on the Bazzite parent: `PRETTY_NAME="OmarchyBazzite"`,
+  `IMAGE_ID=bazzite-45.<date>.1`, and `VERSION="45.<date>.1 (Kinoite)"` — the
+  Kinoite token in `VERSION` is Bazzite's parentage showing through, not a bug.
 
 ## Editing rule: `/usr` is read-only
 

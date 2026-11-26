@@ -214,6 +214,44 @@ second drive (`cidata` label), a shape Proxmox, libvirt and Packer already know 
 to attach. Take it only when the VM must persist as a machine, not for a look at
 one app.
 
+## Booting a bootc qcow2: build the disk as root, run the VM rootless
+
+Converting the image to a disk is the one step on this box that needs the user's
+password: `sudo` is password-only (no NOPASSWD rule) and BIB is only ever run
+under it — a `--rootfs=btrfs` disk cannot be assembled in a rootless userns.
+
+- Put the privileged half in ONE script and run it as a top-level
+  `sudo /abs/path/script.sh` — that is the form Hermes turns into the masked
+  password prompt, and the single prompt then covers everything inside it,
+  including the rootful podman pulls.
+- **Do not reuse the Justfile's `_rootful_load_image`.** It moves the image over
+  `ssh $(id -u)@localhost`, and `user` has no `~/.ssh/authorized_keys` on this box,
+  so it dies `Permission denied (publickey)`. Have the root script `podman pull`
+  the registry ref instead.
+
+Inside the script, mirror `_build-bib`: `podman run --rm --privileged
+--pull=newer --net=host --security-opt label=type:unconfined_t`, mount the config
+as `/config.toml:ro`, a `mktemp -d` dir as `/output`, and
+`/var/lib/containers/storage`; then `mv $BUILDTMP/* output/` + `chown -R user:user
+output/` so the repo's `output/qcow2/disk.qcow2` layout matches what
+`just run-vm-qcow2` expects.
+
+**A disk_config customising only the filesystem yields a VM nobody can log into**
+(SDDM up, no account). Put the user in the throwaway config instead of editing the
+repo — `[[customizations.user]]` with `name`, `key = "<contents of
+~/.ssh/id_ed25519.pub>"` and `groups = ["wheel", "audio", "video", "kvm",
+"render", "input"]`, plus `[[customizations.files]]` for the two test-only files:
+`/etc/sudoers.d/90-vmtest-nopasswd` (mode `0440`, `root:root`, `user ALL=(ALL:ALL)
+NOPASSWD: ALL`) and `/etc/sddm.conf.d/60-vmtest-autologin.conf` (`[Autologin]`,
+`User=user`, `Session=<desktop-file basename>`). Key-only SSH + NOPASSWD + autologin
+means no password exists anywhere in the test, and it is plainly test-only rather
+than a change to the image's shipped posture — say both out loud to the user.
+
+Then boot it rootless exactly as in the section above (`-display gtk` launched
+through `scripts/wayland-env.sh`, `-device virtio-vga`, hostfwd for SSH): the disk
+lives under the user's home, so no libvirt domain and no `/var/lib/libvirt/images`
+access is involved.
+
 ## Fleet note
 
 `workstation` and `desktop` run the same image digest, so ONE bake covers both;

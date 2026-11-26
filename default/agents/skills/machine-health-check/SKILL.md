@@ -177,25 +177,45 @@ watts, the CPU power limits, and every NCT6798 rail. It prints an alert block on
 threshold trip — keyed per category, re-printed at most hourly, with a one-off "ok now"
 line when a condition clears.
 
-**Two pitfalls that produced false alerts before they were fixed — do not reintroduce
-them:**
+**Five noise rules, each earned from a real false positive — do not reintroduce them.**
+The evidence is the first 8 days: 1,913 ticks produced **46 delivered messages and zero
+findings**, which is why the channel had to be fixed before it could be trusted.
 
-- **Nuvoton Super-IO `in*_input` channels report MILLIVOLTS** (3344 for a 3.3 V rail,
-  112 for a floating one). Normalise to volts at read time. A percentage threshold applied
-  to raw millivolts silently divides the channels into the wrong bands — here every
-  channel read as ">0.5 V", so sub-half-volt channels got the tight 8 % drift threshold
-  instead of the 20 % one, and a floating channel tripped it.
-- **A channel that swings hard inside its own baseline is floating/unconnected, not a
-  rail.** Judge stability *first*: compute the spread across the baseline window and skip
-  any channel above ~25 %, reporting it as "not alerting on (floating/unnamed channel)"
-  instead. Real rails stay tight, so a genuine sag still fires (it steps away from a
-  previously tight baseline); a chronic wanderer never will. On the NAB9, `in0` swings
-  56–72 % and `in11` ~14 % — both are unconnected inputs, not 12 V/5 V rails.
+1. **AER must be an ERROR.** `pcieport …: AER: enabled with IRQ 120` is a boot-time *info*
+   line. Matching a bare `AER:` sent one false alert per boot (4 in 8 days; the journal
+   holds **zero** real AER errors). The pattern now demands a severity word after it.
+2. **Nuvoton Super-IO `in*_input` channels report MILLIVOLTS** (3344 for a 3.3 V rail, 112
+   for a floating one). Normalise to volts at read time, or a percentage threshold splits
+   the channels into the wrong bands — with raw mV every channel reads as ">0.5 V", so
+   sub-half-volt channels got the tight 8 % band instead of the 20 % one.
+3. **A rail is judged by its LIFETIME spread, not by the rolling baseline.** A channel
+   that has swung >15 % since the watcher started is a floating, unconnected input (`in0`
+   ~81 %, `in11` ~38 %, and `in5/in6/in10/in13` at 21–30 %) — logged, never alerted. The
+   real 3.3 V channel holds a **1.4 % band**, so a genuine sag still fires. Judging by the
+   rolling window instead *fails open* right after a boot, when that window is short and
+   homogeneous: it produced 10 false "drift" messages from 122 breaching ticks.
+4. **Throttling under load is the design, and PROCHOT is not a VRM verdict.** A 35 W-capped
+   i9-12900HK sits at 70–87 °C under load on this board, so core-thermal throttling alerts
+   only when load < 2. `MSR_PACKAGE_THERM_STATUS` asserts for thermal *or* power/current
+   limiting and cannot tell them apart: when RAPL is at/above ~90 % of PL1 the honest
+   reading is the user's own cap and nothing is reported. PROCHOT at well-below-cap
+   wattage is the board/VRM tell.
+5. **Anything transient needs two consecutive ticks.** All 46 messages arrived as
+   alert+clear pairs ~6 minutes apart. Over-temp, NVMe and fan-stall classes still fire
+   immediately — do not extend the persistence rule to those.
 
-Rails are judged against their **own rolling baseline** (~8 h), never against assumed
-nominal values: this board's channels are unlabeled and `in8` legitimately sits ~0.2 V
-under the other 3.3 V channels, so a channel is only ever compared with itself.
-`HW_WATCH_FORCE_ALERT=1` exercises the delivery path without touching thresholds.
+`python3 scripts/hw-watch.py --replay` re-runs the whole CSV history through the live
+decision logic. That is the honest way to change a rule: replay it, then re-run the
+positive controls, so "quiet" cannot be mistaken for "blind". State after the rework:
+replay = **0 messages** over 1,916 ticks, 15/15 controls pass — 9 real faults still fire
+(package/core/SSD over-temp, NVMe alarm, idle-throttle, sub-cap PROCHOT, fan stall, rail
+sag, PL change), the 4 false-positive classes stay silent, and a one-tick deviation is
+held back while two ticks deliver.
+
+Rails are still compared against **their own rolling baseline** (~8 h) for the deviation
+size, never against assumed nominal values: this board's channels are unlabeled and `in8`
+legitimately sits ~0.2 V under the other 3.3 V channels. `HW_WATCH_FORCE_ALERT=1` exercises
+the delivery path without touching thresholds.
 
 The live job on `workstation` is `6af4c31a7352` ("workstation hardware health watch
 (NAB9)"): `every 5m`, `no_agent`, `deliver=origin,slack:<his DM channel id>`. A recurring

@@ -82,6 +82,85 @@ before working on one:
   `~/.local/bin` against `/usr/bin` + `/usr/sbin` and check `command -v <cmd>`
   resolves where you think it does before debugging the command itself.
 
+### Local shell plugins (clones — and now shipped in the payload)
+
+`~/.config/omarchy/plugins/` holds the clones this host runs: `user.weather` (the
+weather pill's retro popup, standing in for stock `omarchy.weather`),
+`user.weatherboard` (`panel` kind, full-screen retro board), `huru.calendar`,
+`huru.hyprglaze`, `thord.powerprofile`, `huru.workspaces` (five plain digits per
+monitor, the bar's left slot) and `huru.fleet` (`panel` kind, the full-screen fleet
+board). `thord.workspaces` (Workspaces plus) stays on disk and in the payload but is
+NOT in the bar: it is the pre-4.5 clone, which with no workspace rules falls back to
+"1-5 plus every open workspace" and lists both monitors' ids on both bars.
+All of them also ship from `/usr/share/hurunagus/config`, together with the bar
+layout that places them (`user.weather` beside the clock, `thord.workspaces` on
+the left), the menu rows that reach the boards, and the HuruPixel font — so a
+fresh machine gets the lot without depending on this host's `~/.config`.
+The fleet board's data comes from `.hermes/scripts/fleet-probe.py` (stdlib-only
+python3, one unprivileged JSON snapshot of the fleet, local host read directly and
+remotes over `ssh -o BatchMode=yes`), which the payload carries too — and which it
+therefore OWNS: a live edit to that script is reverted by the next replay. It was the
+last to be added to the payload, so a machine only reaches the board through the payload
+once it is built from an image that includes it.
+
+Three things that look like faults and are not:
+
+- **A clone keeps the stock `moduleName`/`ipcTarget`** and re-registers under its
+  own id — that is the clone contract. A payload grep for `omarchy.weather` or
+  `omarchy.workspaces` hits plugin source deliberately, not a stale reference.
+- **An image-side check that every *default* bar-widget id resolves now flags
+  both `omarchy.weather` and `omarchy.workspaces`** — the payload's layout lists
+  their clones in those slots instead. Expected, not a broken rebase.
+- **The board has no shipped keybinding.** It is reached from the menu (Trigger >
+  Weather board); `SUPER + ALT + W` in `~/.config/hypr/bindings.lua` is this
+  host's own, because the payload must not own a file that other tools (flea)
+  also write to.
+
+Reverting an id is one command (`omarchy plugin enable omarchy.weather`); pre-edit
+plugins, `shell.json` and `bindings.lua` are in
+`~/.config/omarchy/plugin-backups/`. The HuruPixel face is installed image-wide at
+`/usr/share/fonts/hurunagus/`, and its generator lives in `~/NewsDigest/fonts/`,
+so the committed TTF and the source that makes it can drift.
+
+### Replaying the payload: what a run replaces, and what it silently turns off
+
+`omarchy-hurunagus-configs` (`/usr/sbin/omarchy-hurunagus-configs` — its header is the
+authoritative list of what it replays, plus the per-file coexistence contract) writes
+whole files, never a key-level merge, so checking a machine that just ran it means
+reading what it actually touched:
+
+- **Dry-run it first: `omarchy-hurunagus-configs --plan`** prints `create` / `backup` /
+  `identical` per payload path and writes nothing — the cheap way to see a machine's
+  drift from the image instead of diffing files by hand.
+- **"Enabled" is not a plugin attribute — it is a reference in `shell.json`.**
+  `PluginRegistry.isEnabled()`
+  (`/usr/share/omarchy/shell/services/PluginRegistry.qml`) answers "is this id named in
+  `shell.json`" — inside `bar.layout.*` for bar widgets, in the top-level `plugins[]`
+  for panels/overlays/services (first-party ones are implicitly on and are switched off
+  the other way round, via `disabledPlugins[]`). So a replay that rewrites `shell.json`
+  **disables every locally enabled panel/overlay the payload does not carry**:
+  `huru.fleet` was the class's own example — a panel that lived only in `$HOME`, which is why
+  it now rides the payload (the payload-entry rule and its data-layer script:
+  `references/user-config-delta-capture.md`). Until an image carrying it is built and
+  deployed, re-enabling after each run is all that holds it. Its QML and the `SUPER + ALT + M` binding survive, the IPC
+  target goes quiet, and `omarchy-shell shell toggle huru.fleet` becomes a silent no-op.
+  Read live state with `omarchy plugin list` (or `--json`, look for `enabled: false`),
+  prove the plugin itself is intact with `omarchy plugin validate <plugin-dir>`
+  (exit 0, no output), and restore with `omarchy plugin enable <id>`. A plugin the user
+  is meant to keep belongs in the repo payload — re-enabling after every run is the
+  workaround, not the fix.
+- **The same rewrite undoes deliberate local reverts**, since the payload owns the whole
+  bar (left slot `thord.workspaces`, widget order, `background`, idle times): diff the
+  file the run backed up before calling anything a regression:
+  `diff -u <path>.pre-hurunagus-<ts> <path>`.
+- **Identify what a run replaced by the timestamp inside the backup's filename, never by
+  mtime.** The tool stashes a differing file with `cp -a`, which keeps the *original's*
+  mtime, so `find … -newermt "<run time>"` misses every backup of an older file. Match the
+  run's own stamp instead — `find ~/.config ~/.local -name '*pre-hurunagus-<ts>*'` — and
+  keep that walk off `$HOME` as a whole, because a home-wide find stalls on the rclone
+  FUSE mounts (`~/GoogleDrive`, `~/iCloudDrive`). The stamp is the script's start time, so
+  one that predates the boot means the replay ran in the *previous* boot.
+
 ## Hosts (ssh aliases)
 
 | Alias | Address / notes |
@@ -164,6 +243,43 @@ The fork serves its own COPR: **`wegweg7979/omedora-4`** (upstream was
 - `wegweg7979/omedora-4` is the repo the running images actually consume, so its
   contents are a live dependency of every image build (see the image-drift
   gotchas in SKILL.md: same commit + rebuilt COPR = different image).
+
+### Shipping order for an omedora change (verified 2026-11-29, foot alpha)
+
+The image resolves omedora at build time, so the COPR must be **published before**
+the image repo is pushed, or the image gets the previous NEVRA.
+
+1. **Push `omedora-4`.** `copr-build.yml` fires on push for `config/**`,
+   `default/**`, `bin/**`, `install/**`, `themes/**`, `shell/**`, `migrations/**`,
+   `applications/**` and `version` — no `workflow_dispatch` needed for a payload
+   change — and submits **both** self-sourced packages (`omedora`,
+   `omedora-settings`). A dispatch is only for a spec outside those paths or an
+   explicit set.
+2. **Wait for both builds to reach `succeeded`.** Anonymous read, no token:
+   `https://copr.fedorainfracloud.org/api_3/build/list?ownername=wegweg7979&projectname=omedora-4&limit=4`
+   (`state`, `ended_on`, `source_package.version`). Noarch builds took ~3 min each.
+3. **Verify the artifact, not the build status.** The srpm URL embeds the built
+   commit (`…202611291219git39c3f72`), and the binary RPM can be read directly:
+   `curl -sSL` the `repomd.xml` (**it 301s — without `-L` you get an empty file
+   and a silent no-op parser**), take the `primary` href, gunzip it, pull the
+   package href, then `bsdtar -xOf pkg.rpm <path>` and grep for the change.
+4. **Then push the image repo** (push to `main` runs `build.yml`). Confirm from
+   its log that `dnf5 install -y omedora omedora-settings` resolved the new NEVRA
+   (grep `omedora-settings 0:` — the old version appearing **zero** times is the
+   proof), and that `dnf5 -y --refresh upgrade omedora omedora-settings` then says
+   `Nothing to do`.
+5. **Confirm the tag moved**: `skopeo inspect --no-tags
+   docker://ghcr.io/wegweg7979/hurunagus-hyprland:latest` gives `Created`, the
+   `…image.version` label (`latest.20261129-b6d6eb1` — the pushed tip) and a
+   `Digest` that matches the digest the run's cosign step printed. `ghcr.io`
+   answers **404 to a manifest GET whose `Accept` lacks an OCI index/manifest
+   type**, so send `application/vnd.oci.image.index.v1+json` (or let skopeo).
+
+`gh` in these checkouts resolves the repo from the **`upstream`** remote
+(AndrewGaspar/omedora) and 404s on `gh run watch` — pass `-R wegweg7979/omedora`
+explicitly. And a successful build is not a released one: the rebase is his
+action, and a boot test on a second box is not a step he always takes — ask
+rather than assume it.
 
 ## hurubase, in one breath
 

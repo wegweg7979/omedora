@@ -48,6 +48,22 @@ judging a list.
   monitor; with no rules left it falls back to "1-5 plus every open workspace",
   so both bars list both monitors' raw block ids and keep churning — swapping in
   the stock widget is required, not optional.
+- **Omarchy also ships a stripped replacement, `huru.workspaces`, in the Hurunagus
+  payload: five plain digits per monitor (`block*10 + 1..5`), the active one in the
+  bar's active colour, empty ones dimmed — no layout glyph in place of the active
+  number, no window state / open windows / minimized rows, no guests, click through
+  `o.workspaces.focus(slot, monitor)`. It declares `clonedFrom: omarchy.workspaces`,
+  so it takes the stock widget's slot. The block width stays the Lua's `SLOTS = 10`;
+  only the display is five, so `Super + 6..0` still reach slots 6-10 unseen — capping
+  that for real means the Lua's `SLOTS` and its `1..10` binding loop, i.e. omedora,
+  not a widget. Vendored deliberately: a chrome-free five-digit row is behaviour the
+  base does not have.
+- **Disabling a clone restores the widget it cloned, in that clone's place.**
+  `omarchy plugin disable <clone>` does not just drop the layout entry: the registry
+  writes `clonedFrom` back where the clone sat. So a workspace swap is
+  enable-the-new-one → disable-the-old-clone → disable the stock entry that just
+  reappeared (otherwise two workspace rows render, and `omarchy plugin list` shows
+  both in the bar).
 
 ## Diagnose "extra workspaces appearing and disappearing"
 
@@ -81,6 +97,25 @@ judging a list.
 5. Say before starting that the numbers shift once, and where each workspace
    lands — removing the pins renumbers live, and the user is watching the bar.
 
+## A workspace sitting outside its own block (the live remedy)
+
+Symptom: one monitor is displaying an id that belongs to the other monitor's
+block. A widget that lists its own block then shows that bar with nothing
+highlighted, and its numbers stop matching what `Super + n` does there.
+
+- The Lua already knows the answer, and it runs its reconcile on
+  `hyprland.start`, `monitor.added`, `monitor.removed` and `config.reloaded` — so
+  **`hyprctl reload` IS the fix.** It gives the stray workspace the block of the
+  monitor it is actually on (its own slot when that is free, otherwise the first
+  free one) and **its windows stay exactly where they are**. Verified: a workspace
+  2 displayed on the right-hand monitor became that monitor's slot 2 (id 12) with
+  its window untouched, and the bar's active highlight landed on the right digit.
+- Don't reach for `hyprctl dispatch 'o.workspaces.reconcile()'`: only `focus`,
+  `move_window` and `move_to_monitor` are registered as dispatchable expressions
+  (`action()` / `o.bind_expressions`), so a reload is the handle on reconcile.
+- Say it before running it: a live workspace id changes number, so a keybind,
+  window rule or script naming the raw id now points somewhere else.
+
 ## Aftermath decisions
 
 | Situation | Effect | Call |
@@ -107,7 +142,10 @@ Three things to say out loud while doing it:
   base change into visible churn on fresh installs — exactly the defect the
   payload cannot be re-checked for on its own. Vendor a plugin only for
   behaviour the base does not have (here, the battery-less power-profile
-  picker); where the base ships the widget, the payload's bar should name it.
+  picker, or the stripped five-digit row where the base's own widget draws the whole
+  block with a layout glyph); where the base already offers the behaviour, the
+  payload's bar should name the stock widget instead — do not "restore" a vendored
+  widget that was shipped deliberately.
 - **Replay never deletes.** Dropping the clone (or a `looknfeel.lua` override)
   from the payload stops it reaching new users and leaves it on every machine
   that already has it, so the live boxes need the change made deliberately —

@@ -57,6 +57,51 @@ of it). Verified: 24 bars at framerate 30 arrives as ~24-30 lines/second over a 
   that logs every non-`FailedToStart` error therefore calls a working analyser broken on
   every pause; only a crash that happens *while the analyser is wanted* is a failure.
 
+## Tuning the user's own cava -- "save the running settings as the default"
+
+cava has **no save**: nothing in the binary writes the running settings back (its only
+write path is creating the default config when `-p`'s file is missing). So this request is
+answered by writing explicit keys into `~/.config/cava/config` **from values the user gives
+you** -- the live state cannot be read out of the process, and trying costs a round:
+`/proc/<pid>/mem` is denied by yama `ptrace_scope = 1` for a non-child, and there is no
+dump flag, IPC socket or state file anywhere.
+
+Keys, and the config entry each one sets (verified against the 0.10.2 source, `cava.c`):
+
+| key | entry it changes | effect |
+|---|---|---|
+| `Up` / `Down` | `[general] sensitivity` (default 100) | x1.05 / x0.95 per press; a display gain applied after autosens normalisation, so it reproduces what is on screen exactly |
+| `Right` / `Left` | `[general] bar_width` (default 2) | +-1, floor 1. The help text calls it "number of bars", but it is the WIDTH: count = `(cols + bar_spacing) / (bar_width + bar_spacing)`, forced EVEN while `channels = stereo` (the default), capped at 512 |
+| `f` / `b` | `[color] foreground` / `background` | cycle index 0-7 = black, red, green, yellow, blue, magenta, cyan, white |
+| `r` / `c` | -- | re-read the whole config / colours only: **both DISCARD the arrow-key tweaks**, so ask whether either was pressed before trusting any number the user quotes |
+
+Procedure:
+
+1. Identify the process and what it is actually doing: `ps -o lstart= -p <pid>` and
+   `/proc/<pid>/cmdline` (bare `cava` = the user's own config; `-p <path>` = an app's
+   generated one, e.g. `~/.config/huruwave/cava.conf`), `readlink /proc/<pid>/fd/0` for its
+   tty, and `pactl list source-outputs` for the capture target -- `stream.capture.sink =
+   true` with `target.object = ...sink` is the sink monitor, which cava gets from a
+   module-stream-restore entry named `source-output-by-application-name:cava`.
+2. Compare the config's mtime against the process start time: an instance older than the
+   file is stale, and its `r` would change what the user sees.
+3. Ask for the values with the ladders pre-computed -- `Up` from 100 gives 105, 110, 116,
+   122, 128, 134, 141 -- and give bar counts for THEIR terminal width, read off the
+   process's own fd with `stty -F /dev/pts/<n> size` rather than guessed from the emulator
+   window: `(cols + bar_spacing) / (bar_width + bar_spacing)`, even for stereo.
+4. Back the file up, then write only the keys they named, as explicit entries, leaving the
+   rest of the shipped template commented.
+5. Verify IN the running process: `kill -USR1 <pid>` re-reads the config (`SIGUSR2` =
+   colours only), so the display must NOT change if the written values are the ones that
+   were running. **Only do this when the file is known to hold the values that are on
+   screen:** the reload DISCARDS any arrow-key tuning that was never captured, and that is
+   how a session's hand-set look gets destroyed -- measured, after a reload was suggested
+   before the numbers were known. When the values came only from the user's word, say the
+   reload is destructive before mentioning it at all.
+6. Offer the follow-on, never substitute it: `~/.config/cava/config` is a legitimate
+   payload delta for `omarchy-hurunagus-configs`, so the same file can become the default
+   on every box -- see `references/user-config-delta-capture.md`.
+
 ## Verifying an audio-reactive feature (what actually works)
 
 - **Measure the pixels, and use PAUSED as the control.** Two captures ~0.6s apart of the
@@ -241,3 +286,43 @@ full track. Full-track streaming needs DRM: **Widevine** in the Chromium family 
   profile never returned a result. The usable signals are the profile's
   `WidevineCdm/<version>/` tree and the user's own word that DRM playback works in their
   browser — take the latter as settled and stop probing.
+
+## cava's own config: what persists, what the build allows
+
+- **Fedora's cava is a PULSE-ONLY build** (`ldd /usr/bin/cava` has
+  `libpulse-simple`/`libpulse` and no `libpipewire`); `method = pipewire` aborts with
+  `Error loading config. cava was built without 'pipewire' input support`. Write
+  `method = pulse`.
+- **`method = pulse` + `source = auto` IS the default sink's monitor, not the mic**
+  (`input/pulse.c`'s server-info callback rewrites the source to
+  `default_sink_name + ".monitor"`), so a plain config is safe on these boxes — the
+  old "cava's default input is the microphone" reading does not hold for 0.10.2. The
+  mic risk is real only when a config pins `source` to the default *source* — which is
+  why huruwave resolves the monitor itself.
+- **cava has NO save.** The runtime keys are the whole story: `↑`/`↓` `sens *= 1.05` /
+  `0.95`, `→`/`←` `bar_width ±1` (floor 1), `f`/`b` cycle the colour index 0-7 =
+  black,red,green,yellow,blue,magenta,cyan,white, `c` re-reads only the colours, and `r`
+  re-reads the whole config — i.e. `r`/`c` DISCARD every arrow-key tweak. Nothing is
+  ever written back; the only write path in the binary is the default template when the
+  config file is missing. So "save the running instance's settings" cannot be done by
+  reading it: the values live in process memory and
+  `yama/ptrace_scope = 1` refuses a non-child attach. Ask the user for the numbers
+  (sens = 100 x 1.05^n, bar_width from 2, colour name) and write them explicitly.
+- **`sensitivity` is an integer read into a double** (`iniparser_getint`) and applied as
+  a plain display gain after PULSE's autosens normalisation, so a written value
+  reproduces the screen exactly; `bars = 0` is auto (count = terminal columns /
+  (bar_width + bar_spacing), forced even by the default stereo output).
+- **Prove a config change without touching the user's cava:** fix an A/B control with a
+  deliberately bad value and run both under a pty —
+  `timeout 3 script -qec "cava -p $PWD/<file>" /dev/null` returns 124 when the config
+  runs and 1 with `Error loading config. ...` when it does not, and the `TERM is not
+  defined` chatter in the log is harmless. Never signal the running instance
+  (`kill -USR1` = the `r` key) to "check" a file, and never tell the USER to press `r`
+  to adopt a new file either: both re-read from disk and silently destroy whatever they
+  had dialled in with the keys.
+- **Do not build machinery for "save the running instance's settings".** A pty key-logger
+  (relay stdin through `pty.fork()`, replay cava's byte-at-a-time key semantics,
+  reconstruct sens/bar_width/colour) does work and is exact, but its verdict from the
+  user was "a ridiculous way to edit a config file" and it was removed on request. For a
+  handful of values, ask for them or edit the file by hand; offer tooling only when the
+  capture genuinely has to be repeatable.

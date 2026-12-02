@@ -74,20 +74,12 @@ the cut from the filesystem side, quote the SN range, hand over the RMA line.
 this machine dropped (nothing else in the room), and it refused to start until 09:29
 the next morning = **9 h 59 m with zero log entries**.
 
-**Signature of an unclean cut (use this shape every time):**
-
-- the previous boot's journal ends **mid-line on a routine message** (here an `rclone`
-  VFS line) with **no shutdown sequence** — every *clean* boot on this host ends with
-  `Unmounting var-home.mount`;
-- next boot shows the replay: `BTRFS info ... start tree-log replay`, fsck
-  `recovering journal` on ext4 `/boot`, `Dirty bit is set. Fs was not properly
-  unmounted` on the vfat ESP (auto-cleared), and journald's `user-1000.journal
-  corrupted or uncleanly shut down, renaming and replacing` — the orphan
-  `user-1000@…journal~` file is stamped with the cut time;
-- `journalctl --list-boots` leap = the off time; count entries in the gap (zero);
-- **what rules software out**: no MCE, no AER/PCIe error, no NVMe I/O error, no thermal
-  critical, no watchdog, no panic — and `tainted` reads **512 (bit 9 WARN)**, with bit 4
-  (MACHINE_CHECK) clear.
+**The general "why did it die?" procedure lives in SKILL.md** (*An unexplained power-off or
+reboot*) because it applies to every host — do not re-derive it per machine. Host-specific
+detail worth keeping: every *clean* boot on this box ends with `Unmounting var-home.mount`,
+its cut boot ended mid-line on an `rclone` VFS line with **zero journal entries across the
+9 h 59 m gap**, and its normal `tainted` value is **512 (bit 9 WARN)** with bit 4
+(MACHINE_CHECK) clear.
 
 **CPU power limits are BIOS/EC-set, not a userspace script:** RAPL PL1 **35 W** /
 PL2 **45 W** (`constraint_0/1_power_limit_uw`), `intel_pstate` `active`,

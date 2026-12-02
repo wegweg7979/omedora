@@ -80,7 +80,11 @@ nothing later can pull the stock kernel back. Live state: `KERNEL_FLAVOR="cachyo
   elfutils-libelf-devel, libzstd-devel. Removing the stock kernel also removes
   `virtualbox-guest-additions` (it depends on kernel modules).
 
-## Four pitfalls, all hit for real on the first build
+## Pitfalls, all hit for real on the first build
+
+- **`kernel-cachyos-devel` is load-bearing — and it is what drags Fedora's toolchain into the kernel transaction.** One of the user's machines builds its Wi-Fi module against the kernel (an akmod on the laptop, because no prebuilt kmod exists for a CachyOS kernel), so the devel tree has to stay in the image. Measured in a container against the same COPR: the kernel packages alone resolve to **3** packages, adding `kernel-cachyos-devel` takes it to **81**, and `-devel-matched` to **82** — the meta itself costs one package, and everything else is the compiler toolchain the devel tree pulls (gcc, binutils, cpp, glibc-devel, kernel-headers, make, perl-*, openssl-devel, elfutils-libelf-devel, **libzstd + libzstd-devel**). That last pair is the one to remember: Fedora moved libzstd to 1.6.0 while the base image's `zstd` CLI was still 1.5.7, and the CLI refuses to run against a newer library, so dracut could not write the initramfs and images failed on a package with nothing to do with kernels. Keep `dnf5 upgrade -y zstd` in the kernel block, placed *before* the COPR is enabled so the upgrade can only come from Fedora's own repos. When a kernel-stage failure looks like this again, read what the devel tree pulled instead of blaming the kernel.
+- **Pin the kernel NEVRA rather than floating it.** The COPR publishes daily, and the kernel phase sits BELOW the payload phase, so it re-runs on any commit touching `build_files/` or `system_files/` — every real commit. Floating re-rolls the kernel dice on almost every build. Use `ARG KERNEL_PIN` declared at the phase itself (not with the other ARGs, or a bump invalidates the ~10 minute base layer), install `${pkg}-${KERNEL_PIN}`, and assert the landed `/usr/lib/modules/<kver>` matches the pin — arch-stripped, because the kver carries `.x86_64` and a dnf spec does not, and getting that wrong false-alarms every build. Let only the weekly scheduled build move the pin, and only after the image carrying that kernel has been pushed and signed; a candidate that fails to build must commit nothing, so the previous pin keeps every other build working. A pin does NOT stop the phase re-running (a RUN's cache key includes its parent layer, so mounting a narrower context changes nothing — moving the kernel above the payload would, which the plymouth theme forbids because it must be in place before dracut).
+- **Before pushing while a scheduled run is in flight, look at the workflow's `concurrency` group.** Same group plus `cancel-in-progress: true` means an ordinary push cancels the weekly run — and with a pinned kernel that run is the only chance to move the pin that week. Gating it to `cancel-in-progress: ${{ github.event_name == 'push' }}` lets pushes cancel each other while a scheduled run is left to finish.
 
 1. **`kernel-install add` RUNS during a container build.** The kernel's
    `%posttrans` guards it with `[ ! -e /run/ostree-booted ]`, and a build
@@ -110,6 +114,47 @@ nothing later can pull the stock kernel back. Live state: `KERNEL_FLAVOR="cachyo
    cleaning-up `rm -rf` list. With that plus the `/boot` snapshot the image is
    back to `12 passed / 2 warnings` — the exact pre-kernel baseline, whose two
    remaining warnings (`/run/sddm`, `/var/lib/tuned`) are inherited.
+5. **The `zstd` CLI and `libzstd` drift apart, and dracut fails for real — with no
+   local change involved.** Installing `kernel-cachyos-devel-matched` pulls
+   `kernel-cachyos-devel`, which requires `libzstd-devel`, which requires an
+   **exact** `libzstd`; the solver therefore upgrades `libzstd` out from under the
+   image's `zstd` CLI (the base image's build) and the CLI refuses to run:
+   `Error : incorrect library version (expecting : 1.5.7 ; actual : 1.6.0 )` /
+   `Please update library to version … or use stand-alone zstd binary`. dracut
+   compresses the initramfs with it, so the kernel-stage run dies with
+   `dracut[F]: Creation of /usr/lib/modules/<kver>/initramfs.img failed`. Unlike
+   pitfall 3 this is a genuine failure — non-zero exit, no initramfs — and the
+   harmless `/root` line sits directly above it, so read the exit status and the
+   `initramfs.img` assertion, not the last dracut line.
+   **Because it depends only on what Fedora's `updates` repo currently holds, it
+   appears between two otherwise identical builds.** A kernel-stage failure on a
+   `push` that changed nothing in the kernel block is repo drift, and the fix
+   belongs in the build:
+
+   - **Move the CLI in the same transaction — `dnf5 upgrade -y zstd`, placed
+     BEFORE `dnf5 -y copr enable <kernel COPR>`** so the upgrade can only come
+     from Fedora's own repos and a kernel COPR can never win the solver. It is a
+     no-op once the base image ships a matching pair.
+   - Alternative: drop `-devel-matched`, since nothing else requires
+     `libzstd-devel` — at the cost of the DKMS/akmod headers.
+
+   **Reproduce a kernel-stage failure in a throwaway container before spending a
+   CI run.** It takes seconds and proves both the mechanism and the fix:
+
+   ```bash
+   # check it is cached first, so the run does not silently pull a multi-GB image
+   podman images --format '{{.Repository}}:{{.Tag}}' | grep base-main
+   podman run --rm ghcr.io/ublue-os/base-main:latest sh -c '
+     dnf5 install -y libzstd-devel        # what -devel-matched does, transitively
+     printf x | zstd -c >/dev/null 2>&1; echo "before: exit=$?"
+     dnf5 upgrade -y zstd
+     printf x | zstd -c >/dev/null 2>&1; echo "after:  exit=$?"'
+   ```
+
+   Reading the build log the same way: in dnf5's solver output a package row with
+   a **leading space** is a dependency rather than an explicit install — that
+   indentation is what identifies WHICH package dragged the offending dependency
+   in.
 
 ## Verification chain (reuse it — all read-only)
 

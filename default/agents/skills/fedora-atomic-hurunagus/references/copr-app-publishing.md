@@ -57,6 +57,11 @@ line is the only signal that matters.
   `Login invalid/expired. Please visit .../api to get or renew your API token.` —
   a valid token looks dead. Keep the secret out of argv/output: a tiny script
   that `sed`s the fields out of the file is enough.
+- **Name the variables so the trap cannot recur:** writing the client with `login`
+  and `username` as variable names invites sending the wrong one — the variable
+  swap was fixed while the `Authorization` header line still used the old name,
+  so the same misleading 401 came back a second time. Use `auth_user` for the
+  `login` field and `owner` for the project owner.
 - A GET for a project that does not exist returns 404 whether or not auth works,
   so auth cannot be proven from a read. Prove it with a write (project create).
 
@@ -644,8 +649,14 @@ podman run --rm --entrypoint bash ghcr.io/wegweg7979/hurunagus-hyprland:latest -
   build, and with Tag Image / Push To GHCR / Sign then SKIPPED, so **nothing was
   published at all** and the failure named a cache blob rather than the image. It
   was transient: `gh run rerun <id> -R <repo> --failed` went green in 13m37s with
-  the same commit. Grep the failed log for `cache` before suspecting any app block,
+  the same commit.  Grep the failed log for `cache` before suspecting any app block,
   and re-run rather than editing `build.sh`.
+  The recipe's own guard reports this in two shapes, so do not key on an exit code: `error:
+  recipe «build» failed with exit code 125` when the export died after the image was tagged
+  (the guard sees the tag, warns, and publishing continues), or a bare `+ exit 1` immediately
+  after `+ podman image exists <image>:latest` when it died BEFORE the tag existed — nothing
+  published, and it looks exactly like a real build failure. Same transient bug, same fix
+  (re-run). Grep for `image not known` and `image exists` instead.
 - `podman pull` of a full bootc image can outlast a foreground tool call; run the
   pull-and-look-inside as a tracked background job and read its result when it lands.
 

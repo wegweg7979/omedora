@@ -32,6 +32,41 @@ done
 Distinguishing booted from staged is the whole point of the grep: `grep -E "Version|Digest"` alone
 hands you two digests per host with no label and invites reporting the staged one as booted.
 
+### 1b. Is the PAYLOAD change you are looking for even on this host?
+
+A change committed to the repo reaches a machine through three steps, and any one of them can be
+the one that did not happen: CI built an image containing it → the host rebooted into that image →
+for anything under `$HOME`, the user ran the replay. So "it is fixed in git" says nothing about the
+box in front of you, and the repo (or the dev box, hand-edited) can be right while every other
+machine is old.
+
+Read the payload **from the booted deployment** — that file, not the repo's copy, is what the host
+has:
+
+```sh
+# what this host's image ships (the config/plugins the box can actually see)
+cat /usr/share/hurunagus/config/.config/omarchy/shell.json
+ls  /usr/share/hurunagus/config/.config/omarchy/plugins/
+# what its $HOME holds, against it — READ-ONLY
+HURUNAGUS_CONFIGS_DIR=/usr/share/hurunagus/config omarchy-hurunagus-configs --plan --no-theme
+```
+
+`--plan` is the acceptance test: `back up 0` means payload and live arrangement agree; a `backup`
+line names a file where they disagree (the payload's older shape, a different widget order, or a
+hand-edit that never made it back into the payload). Then check the vintage per §1 — a host whose
+booted digest is not `latest`'s has an older payload by construction.
+
+Two traps this exposes:
+
+- A commit whose CI run FAILED, or was superseded by a later run, produced no image at all, so the
+  change exists only in git and on whichever box was hand-edited. Confirm the run went green **and**
+  published a tag before expecting it anywhere — see `references/github-actions.md`, and the
+  cache-push failure signature in `references/copr-app-publishing.md`.
+- The replay is USER-INVOKED (no unit, no timer), so neither a rebase nor a reboot applies the
+  payload to an existing `$HOME`. When the user says "I rebased and rebooted and it is still
+  broken", go looking for a payload file the host has never had rather than for a bug — see
+  `references/user-config-delta-capture.md`.
+
 ## 2. Did the desktop actually arrive? (the skel-adoption signature)
 
 An atomic rebase never seeds `/etc/skel` into an existing `$HOME`. "Rebase landed, omarchy desktop did

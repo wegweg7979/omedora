@@ -181,7 +181,99 @@ Both of these produced a confident green that meant nothing:
   binary, so grep the UTF-16LE bytes), while the symbols (`codecChanged`, `cycleCodec`,
   `codecSummary`) are plain and are the cheaper signal.
 
+## Load time: the measured ladder, and the duplicate-extraction bug
+
+Measured on workstation (`yt-dlp 2026.11.23`, mpv 0.41, Iris Xe):
+
+| case | time |
+| --- | --- |
+| pre-resolved → first frame (the app's fast path) | **1.05 s** |
+| one cold resolve, alone | **7–13 s** (range over 11 runs: 7.0–31.3 s) |
+| mpv's own cold resolve, alone | 13.4 s |
+| **our resolve while mpv also extracts the same video** | **23.5 s** (3.4× its solo time) |
+| three resolves at once | **73 s each** (≈9× solo) |
+
+**Where a cold resolve's seconds go** (`yt-dlp -v` with elapsed timestamps): ~1 s
+overhead, **~6 s of network** (watch page, then the 2–3 MB player JS + the
+tv/visionos player API JSON), ~1 s solving the JS challenge with `node`, ~2 s
+formats. Network-bound: the only way under it is not resolving on the critical
+path.
+
+**The bug this exposes (FIXED, in `main` after 0.1.5):** `play()` used the cache when
+fresh (≤90 min → 1.05 s), but with no cache it handed mpv the *plain YouTube URL* —
+while our own background resolve for that same row was often still in flight. Two
+full extractions of one video, each fetching the same megabytes, throttling each
+other. What was done: (1) **never two extractions** — on play, if a resolve is in
+flight for that URL wait for it, else start ours; mpv's own path only as a
+fallback, and only after killing ours (`fallBackToMpv()`); (2) `presolveSoon()`
+resolves the current row plus the next two, one at a time, never in parallel and
+never preempting a play's resolve; (3) the cache is now persisted
+(`~/.local/state/hurutube/resolves.json`, `Resolves` in `src/resolves.{h,cpp}`,
+90-min TTL, capped, atomic writes, dropped when the codec preference changes);
+(4) the footer says "resolving…".
+
+Verified app-level, isolated (`XDG_RUNTIME_DIR` + `XDG_STATE_HOME` of its own,
+offscreen, `vo/ao=null`), measuring who extracts — our resolve runs `yt-dlp -g`,
+mpv's runs `-J`:
+
+| | first video track | peak yt-dlp at once | who extracted |
+| --- | --- | --- | --- |
+| packaged 0.1.5 (before), cold | **60.9 s** | **3** | ours ×2 AND mpv's |
+| new build, cold | 8.8 s | 1 | ours |
+| new build, warm (cache survived the process) | **1.1 s** | **0** | nobody — direct URL |
+
+Probe: `scratch/loadprobe.sh <label> <binary> <url> <keep-state> <wipe>` — and note
+its own trap: wiping the state dir at the START of every run makes a "warm" run
+impossible, which silently turned the persistence test into a second cold run. The
+fifth argument exists so `WIPE=no` can carry state between runs.
+
+**Dead ends, do not re-investigate:**
+
+- `--js-runtimes node` makes no difference — yt-dlp auto-detects node
+  (`JS Challenge Providers: bun (unavailable), deno (unavailable), node, …`). A
+  sequential A-then-B test made it look like a 40% win; the **interleaved** test
+  (same video back to back) showed 7.97 vs 11.89 s and 13.14 vs 11.34 s — noise.
+  Any timing claim about resolves needs interleaving.
+- Other player clients (`tv`, `ios`, `web_safari`, `web`) exit 1 without PO
+  tokens; only the default (tv + visionos) and `mweb` work.
+- There is no useful warm cache inside yt-dlp: the same video took 12.2 s then
+  19.1 s.
+- Scrolling cannot pile up resolves: `presolve()` goes through `Restart::process`,
+  which kills the in-flight one. That part is sound — do not "fix" it.
+- `-q` suppresses `-g` output, so a `wc -l` on the result reads 0 and a *measurement*
+  built on it is empty. Use `--no-warnings -g` (no `-q`) when capturing URLs.
+
 ## Embedding the video in our own window: X11-only shortcut, ~2–3 days done properly
+
+**DECISION (2026-11, with the user): keep the separate mpv window.** He likes it,
+and the costs below are real. Revisit only when the complaint becomes concrete —
+"I want my controls drawn over the video" — since overlays are the one thing the
+separate window can never do.
+
+**The door is `mpvqt`, not Haruna** (investigated from KDE/haruna's CMakeLists and
+KDE/mpvqt's README + source list):
+
+- `mpvqt` is KDE's libmpv wrapper, **LGPL-2.1+ and packaged in Fedora 45**
+  (`mpvqt 1.1.1-3`, `mpvqt-devel`) — so no COPR bootstrap problem, and dynamic
+  linking from MIT hurutube is fine. It provides `MpvAbstractItem` (QQuickItem +
+  the render API), `MpvController` (get/set/**observe** → signals, which maps onto
+  our existing observation plumbing) and `MpvRenderer`. Its README expects you to
+  subclass `MpvAbstractItem` yourself (~20–100 lines for our `MpvItem`).
+- **Haruna itself is not reusable**: 10 KF6 frameworks all REQUIRED (Kirigami, KIO,
+  KConfig, I18n, IconThemes, WindowSystem, Crash…), plus FFmpeg, KDSingleApplication
+  and Qt Core5Compat; its *look* is Kirigami QML and is separable from the embedding.
+  Its application C++ must not be lifted into MIT hurutube without checking its
+  `REUSE.toml` — and is not needed, since mpvqt is the piece that matters.
+- **Retire the VA-API risk before committing**: mpv's render API + `hwdec=vaapi` on
+  i965/Haswell under Wayland is the one thing to prototype (~half a day on the
+  laptop) and prove via `hwdec-current`, not assume from Haruna/PlasmaTube shipping
+  it elsewhere.
+- Then the work is: rewrite `player.cpp` from QProcess+JSON IPC to `MpvController`
+  (the `Q_PROPERTY` surface can stay identical, so the QML barely changes, with the
+  video becoming an item), inherit fullscreen/mouse-on-video/OSD duties that mpv's
+  window does today, and add `BuildRequires: mpvqt-devel` + `Requires: mpvqt`.
+- **What is lost**: crash isolation (a GL/driver bug takes the UI process down,
+  where a wedged external mpv cannot).
 
 mpv's window is deliberately a separate toplevel (no new build deps, VA-API free).
 Asked to put the video *inside* the app window, the honest answer:

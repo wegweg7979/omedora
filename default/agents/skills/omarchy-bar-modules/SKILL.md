@@ -126,6 +126,21 @@ with `visible: configured` + `implicitWidth/Height: 0`. Refresh in `onOpenedChan
 (plus a slow Timer while visible for the glyph) and set the displayed value
 optimistically, so the icon turns over on click rather than a poll later.
 
+**A widget that needs a first-party service is a service fork, not a widget clone.**
+The bar hands third-party widgets a *scoped* shell, and `firstPartyServiceFor`
+through it only answers for services the plugin owns: ownership is
+`resolveEnabledId(id) === "<plugin>"`, true only when the manifest carries
+`omarchy.clonedFrom` to that id, and the fallback (`hasCurrentBarCapabilities()`)
+is `manifestHasKind(manifest, "bar")` — true for the bar *option*, never for a
+`bar-widget`. A widget that calls `firstPartyServiceFor("omarchy.media")` and gates
+on `hasMedia` therefore renders nothing at all: the journal stays clean and
+`omarchy plugin list` reports it enabled, which reads exactly like "the widget was
+removed". Read the widget's QML before cloning it — if it reaches a service, clone
+the service too: `kinds: ["service","bar-widget"]`,
+`entryPoints: {"service": ..., "barWidget": ...}`, plus `omarchy.clonedFrom:
+"<source id>"` so the audio panel, OSD and shell media shortcuts resolve to the
+clone. A widget-only clone is safe only for widgets that never touch a service.
+
 For a payload-shipped widget the layout entry in the payload's `shell.json` IS the
 enablement — ship the plugin dir and that line together, aligned with where
 `omarchy plugin enable` would insert it. When the widget edits another app's settings,
@@ -151,6 +166,22 @@ and each is invisible until the popup is actually opened:
   flickable's *content* width, so it collapses to the column's own implicit
   width and every label truncates (`f…`, `S…`) with a wrapped hint going one
   word per line. Size it `width: scrollArea.availableWidth` (id the ScrollView).
+- `Member "<x>" not found on type "double"` — an inline `component` whose `id`
+  collides with a built-in property of its own base type: `id: scale` on an
+  `Item` (also `rotation`, `opacity`, `state`, `x`, `parent`…). Inside a nested
+  delegate the *property* shadows the *id*, so `scale.maxValue` reads the
+  delegate's own `scale`, a number. qmllint DOES flag this one — grep its output
+  for `missing-property` instead of filtering only for import noise. Rename the
+  id (`gauge`) rather than qualifying, since the shadowing returns in every
+  scope the component is nested in.
+
+Same class, no lint help: **a JS parser must not use a falsy test for a
+reading.** `if (!series) return null` threw away every real zero — clear-sky UV
+0, 0.0 mm of rain, a 0% chance — as "missing", which reads on screen as a blank
+cell that looks like a fetch failure. Test `=== null / undefined / ""`
+individually, and unit-test the parsers against a real response in `node`
+before wiring them into QML: `require()` the plugin's `.js` file and assert on
+it, which is far cheaper than a shell restart per fix.
 
 First-party (in an omarchy/omedora source tree):
 `shell/plugins/panels/<name>/{Panel.qml, manifest.json}` with id
@@ -170,6 +201,24 @@ Native-looking pieces:
   third-party (PluginBarApi) alike.
 - Data: `Process` + `StdioCollector`; poll with a `Timer` (`running:
   root.opened` while open, plus a slow one to keep the bar glyph current).
+
+## A full-screen panel plugin (a board, not a pill)
+
+A standalone full-screen view is its own plugin (`"kinds": ["panel"]`), its root
+a plain `Item` the shell hands `shell` + `manifest`, and it owns its window:
+`opened` / `open(payloadJson)` / `close()`, with user dismissal routed through
+`shell.hide(manifest.id)`. Use `qs.Ui.OverlayWindow { shown: root.opened }` so it
+lands full-screen on the **focused** monitor (a bare `PanelWindow` maps once per
+monitor), bind it with `o.bind(...)` + `hyprctl reload`/`configerrors`, and never
+leave it open when reporting — exclusive keyboard focus locks the user out until
+it is dismissed. **Find the board behind a nickname by architecture, not by
+filename** — the user calls `user.weatherboard` *"huru wx"*, while the
+"HURU-NEWS" digest is a separate HTML page, so the word "dashboard" says
+nothing about which medium it is; read
+`~/.config/omarchy/plugins/*/manifest.json` before assuming a form. Read
+[`references/full-screen-panels.md`](references/full-screen-panels.md) before
+building one: the host contract, the one-data-layer-two-views split, and the
+block-character chart sizing rule all live there.
 
 ## Workspace widgets are a subsystem, not a label list
 
@@ -253,6 +302,26 @@ the state change instead.
 widget, first-party ones included: it is not a failed-to-load signal. `enabled`
 plus a changed bar strip is the evidence.
 
+**Check the bar is visible before believing a widget is missing.** A panel is
+drawn ABOVE the bar and is opaque, so an open one — a full-screen board, a popup
+— hides the whole strip: an owner reporting "the widget isn't in the bar" while a
+panel is open is describing a screen with no bar on it. `hyprctl layers` counts
+the mapped surfaces, so look for the panel's namespace and close it
+(`omarchy-shell shell hide <pluginId>`) before touching the widget.
+
+**Silence is not success — calibrate the probe.** A loaded panel owns its
+`ipcTarget`, so `omarchy-shell <target> <method>` proves its Panel.qml was
+instantiated. But an unknown target prints `Target not found.` and exits 1 while
+a real one exits 0 with no output at all, so put a deliberately bogus target in
+the SAME command to establish the failure text every time; without that, a silent
+success and a silent failure are indistinguishable.
+
+`omarchy-restart-shell` is safe to run over ssh: it re-derives the Hyprland
+signature from `/run/user/<uid>/hypr/`, spawns the shell through Hyprland so it
+inherits the session environment, waits for `shell ping` on a 60s deadline, and
+refuses outright while the session is locked — so an exit 1 there means "locked",
+not "broken".
+
 ## Showing a value beside a bar glyph (icon + text)
 
 `BarIconButton` (qs.Ui) takes `labelText` for a label drawn next to the glyph;
@@ -286,6 +355,12 @@ neither `log.qslog` (binary trace, read with `strings`/`grep -a`) nor
 proves nothing about whether it ran. Verify from behaviour (does the pill show
 the value?) and the syntax gates instead.
 
+Read either log with a pattern, never whole: a qslog holds an entire session as
+one-line records, so pulling one in its entirety dumps hundreds of kilobytes into
+the transcript — match it instead (`grep -a -o '<pattern>' <path to the qslog>`),
+and keep an unconstrained `journalctl --since` window inside the same command as
+the pattern it needs. Window AND pattern together, every time.
+
 ## Pitfall: glyph stripping
 
 The `patch` fuzzy matcher can silently drop a private-use codepoint from a line
@@ -293,6 +368,57 @@ it rewrites (seen: a Nerd Font glyph in a comment in `omarchy-menu.jsonc` came
 back empty). Anchor patches tightly, write new glyphs as `\uXXXX` escapes (valid
 in JSON and QML strings), and if one is lost, restore the exact bytes with
 Python from the packaged copy under `/usr/share/omarchy/`.
+
+## A panel set in a custom face owns that face's glyph coverage
+
+The user's own **HuruPixel** pixel face signs the board's wordmark
+(`root.wordmarkFamily`), and the panels draw symbols the face may not carry. A
+missing codepoint is not a tofu box here: this generator's `.notdef` is an EMPTY
+glyph, so the character draws as nothing inside the face, or gets served by the
+shell font and breaks the pixel look mid-string.
+
+- **Enumerate before designing.** Scan the plugin's QML for codepoints > 127 and
+  check each against the font rather than guessing which symbols matter — the two
+  weather panels needed `° % · — … →`, and `°` alone is drawn 14 times.
+- **Fix coverage in the FONT, not beside the text.** A one-cell dash in a 9-row
+  pixel face is a hairline next to the caps, which is why the wordmark painted its
+  dash as a `Rectangle`; giving the face an em dash on the same cell grid (five
+  cells wide, **two** tall) lets the mark be one `Text` again.
+- **Snap a pixel `pixelSize` to the cell grid** (a multiple of 8 here — stems are
+  eighths of an em), or the stems rasterise at uneven widths.
+- Do not paint what the font can set, and do not set what the font lacks: both
+  look identical on screen and both are one line to avoid.
+
+Anatomy, the generator's bitmap format, and the build/install/verify recipe:
+[`references/hurupixel-font.md`](references/hurupixel-font.md). Probe coverage,
+outline regressions and renders with
+[`scripts/inspect-ttf.py`](scripts/inspect-ttf.py) — it reads the raw tables, so
+it works where fontTools cannot be imported.
+
+## Overriding a first-party widget that hardcodes a behavior
+
+Three rules:
+
+- **Read the knob first.** If the widget already reads a layout key, the whole
+  change is `omarchy bar set <id> <key> <value> --json` — `setting(key, fallback)`
+  reads that entry, and nothing moves on disk but `shell.json`. Pass `--json` for
+  booleans and numbers: without it the value is stored as a string, and
+  `"false"` is truthy in QML, so the gate keeps running.
+- **Overlay one file.** When the behavior is hardcoded, drop a copy of the
+  packaged file at the *same* path under the payload, e.g.
+  `system_files/usr/share/omaria/shell/plugins/<widget>/<Widget>.qml`. The
+  build copies `system_files/` to `/` *after* `dnf install omaria`, so the
+  payload file wins; `/usr` is read-only at runtime, so an in-place edit
+  survives nothing. The repo already ships this kind of overlay
+  (`system_files/usr/share/omaria/icon.png`), so it is the established seam.
+- **Keep the patch one behavior.** Change the behavior and leave the rest of
+  the file verbatim, so the next omarchy bump can be re-diffed against it
+  instead of silently diverging. `rpm -V omaria` lists the shadowed path as
+  modified — expected, and the cue that an upstream edit now has to be carried
+  by hand.
+
+Replays never touch `/usr`, so the overlay survives `omarchy-hurunagus-configs`
+and reboots until a new image replaces it.
 
 ## Changing the distro: omedora vs the Hurunagus payload
 
@@ -344,7 +470,9 @@ Two rules that keep that payload honest:
   `centerAnchor` became `centerBegin`/`center`/`centerEnd`/`tray`, and a payload
   that predated the per-monitor block model shipped a workspace widget keying
   off `hl.workspace_rule`, i.e. the churn the new base had already replaced (see
-  `references/workspaces.md`).
+  `references/workspaces.md`). Widget options count as payload content too: a
+  per-machine switch set with `omarchy bar set` is a `shell.json` field, and the
+  replay writes the file whole, so a field the payload lacks is dropped.
 - **Replay only ever writes; it never deletes.** Dropping a file or a plugin
   from the payload reaches new users only, and changes nothing on machines that
   already have it — say so when dropping one, and change those boxes
@@ -367,6 +495,19 @@ arrangement (often widget *order* — `omarchy plugin enable` inserts at
 `barWidget.defaultSection`, so align the payload to where enable puts it, or the
 next replay silently reshuffles the bar).
 
+Read the per-file classification, not just the totals. When the change *adds*
+files the dev host already carries, `identical` on every one of them is the proof
+that the payload bytes match the copy that was verified running — the strongest
+pre-build check available for a vendored plugin, since it compares content rather
+than trusting the copy command.
+
+What the payload can and cannot carry — a bar widget's layout entry *is* its
+enablement while a third-party **panel must be named in `config.plugins[]`** or
+it is enabled nowhere, vendoring a third-party plugin that is a git checkout, why
+a keybinding cannot be shipped and becomes a menu row instead, and a font as a
+build-time-cached asset — is
+[`references/shipping-to-the-image.md`](references/shipping-to-the-image.md).
+
 Testing a payload widget — or a changed image command — on a live remote box needs
 no rebuild: the running shell's PATH puts `~/.local/bin` AHEAD of `/usr/bin`, so
 `scp` the plugin dir to `~/.config/omarchy/plugins/<id>/` and the app's CLI to
@@ -377,5 +518,96 @@ it after the image lands.
 
 Only upstream-Omarchy-bound fixes (and genuine Fedora porting work) need the
 omedora tree; if a widget is meant for Omarchy proper, the package tree is the
-staging ground, since Hurunagus-only delivery never reaches omedora users
-elsewhere.
+since Hurunagus-only delivery never reaches omedora users elsewhere.
+
+## Adding a control row to an existing bar widget
+
+When you extend an existing bar widget with a new user-selectable value (for
+example, adding a **SPEED** row to the Hyprglaze popup), the CLI is the source
+of truth and the widget merely renders it.
+
+1. **CLI verbs.** Add `set <control> <value>` (writes the value into the active
+effect's section of `hyprglaze.toml`) and `get [--json]` (dumps per-effect
+state — effect, shader, theme, section, speed, music). The widget's
+`statusProc` parses whatever `get` emits; the widget must not expose state
+outside that path.
+
+**PITFALL — a widget's list-fetchers hit TWO different binaries: pick the right
+one per verb.** In `Hyprglaze.qml` the list `Process`es name their binary via
+`root.cmd` vs `root.daemon`. Flags that exist on the daemon itself
+(`--list-effects`, `--list-themes`) take `root.daemon` (`hyprglaze`); a
+**subcommand** that exists only on the wrapper (`shaders --json`, i.e.
+`omarchy-hyprglaze shaders --json`) takes `root.cmd`. Copying the
+`root.daemon` pattern onto a wrapper-only verb makes the fetch exit 1 and the
+dropdown render "empty", yet `validate` exits 0, `qmllint` stays silent, and
+the journal is clean — so it reads exactly like a dead picker. Before trusting
+a dropdown, replay the exact command the `Process` builds and check the exit
+code (`hyprglaze shaders --json` → "unknown argument"; `omarchy-hyprglaze
+shaders --json` → the row list); a verb that is genuinely on the daemon also
+works from a bare shell, but one gated on Hyprland state needs the session env
+(see "Verify on the live session").
+2. **Write the conf.** Add the field to the conf's string/array keys and the TOML
+merge so `hyprglaze-conf` persists it. A value of `default` or empty means
+"use the effect's own built-in value" — there is no delete-everything; the
+field is dropped, not zeroed.
+3. **Widget property + setter.** Add a `property <type> <name>` plus a
+`function set<Name>(v)`; the popup binds its controls to each effect's value.
+4. **Settle in `statusProc`.** A control's settled value lands in the object
+`statusProc` returns. Do not route a control through an old promise/resolution
+path that races with the daemon.
+5. **Interpret the scalar before choosing the range.** A single 0–8 knob is
+honest for amorphous/coral, but swarm/fire treat speed as px/s, so the same
+knob freezes those effects below 8. Per-effect meaning is part of the
+control, not an accident of the range.
+6. **Validate then restart.** `omarchy plugin validate <dir>` and `qmllint-qt6
+<file>` catch the QML-only errors (`ScrollView is not a type`,
+`Cannot specify anchors inside Row`, `Column inside ScrollView` width collapse,
+`Member not found` on `double`). The bar keeps the instance it already built,
+so `omarchy-restart-shell` is required after any QML change — a widget that
+"didn't change" is usually this, not a broken edit.
+7. **Ask, don't screenshot**, while the user is at the keyboard — his eyes beat
+   the journal. Report real tool output.
+
+8. **CLI `set <control> <value>` parsing.** A `case "$key" in` branch that is
+   meant to match a value must `shift` once to drop the key before testing
+   `$1`. Without that shift, `$1` is still the key itself, so `set effect
+   buddy` resolves the *name* `effect` and matches no clear-value arm — the
+   value never reaches the conf, and the bar picker looks dead while the
+   config is never written. Always `shift` (then `value="$1"`) or test
+   `"$2"` explicitly before the inner `case`.
+
+9. **CLI `shaders --json` emits one wrapped array.** A bar-widget opcode must
+   parse it with a single `JSON.parse(String(text))` and iterate the result.
+   Do not parse line-by-line: inside a wrapped array each line is not itself a
+   JSON document, so `JSON.parse` on one line throws. Line-by-line parsing is
+   only correct when the CLI emits separate JSON objects, one per line.
+
+10. **A shell function that shares a name with a binary hides that binary**
+    inside a command substitution. If a state command dies on
+    "invalid JSON text passed to --argjson" after a name-clash (a `monitors`
+    function versus the `monitors` binary), the variable is carrying the
+    function's shape, not the command's. Run `type <name>` before editing the
+    pipeline that consumes it.
+
+11. **Every list-`Process` the widget owns must be kicked off.** Adding a picker
+    `Process` (e.g. `shaderProc` for the shader list) but starting only
+    `effectsProc`/`themesProc` in `loadLists()` leaves the new process's
+    `running` false forever, so its array stays `[]` and the dropdown is empty —
+    even after you fixed the binary source. When you add a list-fetch `Process`,
+    add its `if (!<proc>.running && <array>.length === 0) <proc>.running = true`
+    line in the SAME `loadLists()` (or `onOpenedChanged`) call, then open the
+    popup to confirm the list populated; replaying the CLI alone does not prove
+    the widget started its process.
+
+12. **A shader/effect that "won't change" on screen is usually a daemon that
+    isn't running — check the render path before the picker.** If
+    `omarchy-hyprglaze status --json` reports `instances: []` and `layer: false`,
+    no hyprglaze instance is rendering anything, so no config write can ever
+    show. Verify an instance is active (`systemctl --user is-active
+    'hyprglaze@*'`, `hyprctl layers` shows the surface) and that the running
+    daemon logs `effect reloaded:`/`shader reloaded:` on each change before
+    debugging the config or the widget. Diagnose "nothing changed" in this
+    order: daemon up → hot-reload logged → value written → picker wired.
+    Status is Hyprland-gated, so run it with the session env (see "Verify on
+    the live session"), not from a bare agent shell where it can fail for the
+    wrong reason.

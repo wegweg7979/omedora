@@ -55,3 +55,65 @@ assuming it covers the terminal in front of you. foot has no runtime config relo
 Report that plainly, then ask before closing or relaunching any of the user's terminal
 windows: they may hold live shells or agent sessions, and a config change is never worth
 killing one. Do not invent a signal or a `--reload` flag to make it apply live.
+
+## Where a STOCK terminal's alpha lives (three layers, one value)
+
+A foot alpha can be set in three places, and which one you edit decides who gets it.
+Read the chain before changing a value: the same number in the wrong layer reaches one
+`$HOME` instead of every box.
+
+1. `~/.config/foot/foot.ini` — the user's own file, and where a payload delta lands.
+   That machine only.
+2. `~/.local/state/omarchy/current/theme/foot.ini` — rendered from
+   `$OMARCHY_PATH/default/themed/foot.ini.tpl` on every theme render
+   (`omarchy-theme-set-templates`, which any theme switch runs). The stock `foot.ini`
+   `include=`s it, so a value here reaches every stock config including `$HOMEs` nobody
+   hand-edited, and it needs no migration — the next render picks it up.
+3. Omarchy's Glass feature — `omarchy hyprland window transparency opaque|transparent|glassy`
+   → `omarchy-theme-set-glass`, which writes `alpha=0.65` + `blur=yes` into the *theme*
+   file while `glassy` is on (and 0.65 opacity for alacritty/kitty/ghostty).
+
+**Glass adds a setting only when the theme does not already define it** — the helper
+skips its own line when the pattern it looks for is present, because "a theme that sets
+its own opacity keeps it". So putting `alpha=` into `foot.ini.tpl` pins foot's alpha in
+*every* window mode and makes glassy's foot value inert: the other terminals still drop
+to 0.65, and glass then adds only `blur=yes` (which the template already sets). That is
+a decision, not a side effect — say it out loud when a template gains an alpha.
+
+Where to make the change: `config/foot/foot.ini` (a new `$HOME`, and what seeds
+`/etc/skel`) and `default/themed/foot.ini.tpl` both live in **omedora**, because
+`/usr/share/omarchy` is package-owned and read-only; the Hurunagus payload carries only a
+delta, for machines still on an older base. A base-config change reaches a new `$HOME`
+or a box that runs `omedora-seed-config` (it has `--plan`); a theme-template change
+reaches every box at its next theme render.
+
+### Verifying a theme-template change without a theme switch
+
+Render the templates into a sandbox and glass them there — the renderer and the glass
+pass take their paths from the environment, so the live desktop is untouched:
+
+```bash
+S=/tmp/tplcheck; mkdir -p "$S/tree/default/themed" "$S/home/.local/state/omarchy/current/next-theme"
+cp ~/.local/state/omarchy/current/theme/colors.toml "$S/home/.local/state/omarchy/current/next-theme/"
+cp /usr/share/omarchy/default/themed/foot.ini.tpl "$S/tree/default/themed/"          # edited
+R="$S/home/.local/state/omarchy/current/next-theme"
+run() { env HOME="$S/home" XDG_STATE_HOME="$S/home/.local/state" \
+        XDG_CONFIG_HOME="$S/home/.config" OMARCHY_PATH="$S/tree" "$@"; }
+run omarchy-theme-set-templates                       # glassy OFF
+run omarchy-theme-set-glass "$R"
+mkdir -p "$S/home/.local/state/omarchy/toggles/hypr"
+cp /usr/share/omarchy/default/hypr/toggles/window-glassy.lua "$S/home/.local/state/omarchy/toggles/hypr/"
+run omarchy-theme-set-glass "$R"                      # glassy ON
+foot --check-config -c "$R/foot.ini"
+```
+
+A `{{ token }}` span is substituted from the theme's `colors.toml` while a literal line
+(`alpha=0.8`) passes through untouched, so literals are safe to add. Diff the render
+against one made from the *previous* template (`git show
+HEAD:default/themed/foot.ini.tpl` into a second sandbox) to show what the change does in
+each mode, and read back which `alpha=` is last (foot takes the last one in the section).
+`omarchy-theme-set-glass` skips its gtk.css branch when given a theme dir argument, so a
+sandbox run cannot touch `~/.config/gtk-4.0/gtk.css`. The omedora gates that cover this
+area: `test/shell.d/theme-templates-test.sh` (renders every built-in template) passes;
+`theme-staging-test.sh` fails on `wezterm.lua` being classified nowhere on a pristine
+`HEAD` worktree too, so check it against a worktree before blaming an edit.

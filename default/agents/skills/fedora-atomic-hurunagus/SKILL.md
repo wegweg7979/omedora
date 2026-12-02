@@ -26,6 +26,14 @@ Use this skill when the user asks to:
 - Build a Fedora atomic/immutable desktop image with ublue or bluebuild
 - Configure Hyprland with Omarchy or DMS
 - Set up `ujust`/`just` build automation and GitHub Actions CI
+- Land a change on the machines: which repo to push first, the COPR build that has
+  to succeed before the image, watching both, and proving the published artifact
+  carries the change — [`references/shipping-a-change.md`](references/shipping-a-change.md)
+
+Terminal or theme appearance — which file owns a stock value, the theme-include
+chain, Omarchy's glassy mode, and how to verify a `.tpl` or terminal-config change
+without touching the live session:
+[`references/theme-and-terminal-appearance.md`](references/theme-and-terminal-appearance.md).
 - Replace the Arch/pacman Omarchy updater on Fedora (see `references/omarchy-update.sh`)
 - Capture the user's own desktop config off a running box and ship it as a user-invoked reapply command ("like `omarchy-reinstall-configs` but for hurunagus settings") — see `references/user-config-delta-capture.md`
 - Rebrand a forked third-party app (`wegweg7979/<app>`) and bake it into the image — see `references/rebranding-a-forked-app.md`

@@ -79,7 +79,9 @@ A `<path>.pre-omedora-<ts>` file in `$HOME` is proof `omedora-adopt-user` — wh
 - `~/.config/hypr/{monitors,input,bindings,looknfeel,autostart}.lua`, `hyprsunset.conf`, `xdph.conf`
 - terminals: `foot/foot.ini`, `kitty/kitty.conf`, `alacritty/alacritty.toml`,
   `ghostty/config`, `wezterm/`
-- `starship.toml`, `btop/btop.conf`, `cava/config`, `~/.bashrc`, `~/.bash_profile`
+- `starship.toml`, `btop/btop.conf`, `cava/config` (a live-tuned cava cannot be harvested
+  from the process -- no save key and no readable runtime state; take the values from the
+  user, then see `references/huruwave-and-cava.md`), `~/.bashrc`, `~/.bash_profile`
 - `~/.config/omarchy/{backgrounds,themes,branding,plugins}/`, `~/.local/state/omarchy/current/{theme.name,background}`
 
 `~/.config/omarchy/shell.json` edits land as a re-serialized key order, so its diff
@@ -208,6 +210,22 @@ exercise the theme path while testing:
   on each live box, and change those boxes deliberately — by hand or with a migration.
   This is the mirror of gotcha 11: `/etc/skel` reaches new `$HOME`s only, the payload
   reaches existing ones only, and neither removes anything.
+- **The one thing a replay DOES take away on an existing machine is a plugin's
+  ENABLEMENT.** Enabled is a key inside the shared `shell.json` that the replay rewrites
+  wholesale, so a plugin whose FILES survive untouched still goes `disabled` the moment
+  the payload's `plugins[]` lacks its entry: nothing was deleted, the switch was. A panel
+  then reads as "broken" on a box where every file is present. So a plugin enabled by hand
+  on one machine is NOT safe — either carry it in the payload or expect to re-enable it
+  after every replay. Check it after each replay at two levels, because they can disagree:
+  `omarchy plugin list --json` (`enabled: false`) reads the file, while the live registry
+  (`omarchy-shell shell listPlugins`) is the running truth — `omarchy plugin enable <id>`
+  fixes both and the running shell picks it up with no restart.
+- **Forensics: enumerate a run's casualties by the timestamp in the backup's name, not by
+  mtime** — `cp -a` keeps the OLD file's mtime on the backup (by design; that file IS the
+  old one), so `find -newermt` misses every backup of a file not touched recently. Keep the
+  walk off a home-wide `find` too: it stalls on the rclone FUSE mounts. Full mechanics of a
+  replay's blast radius (what it rewrites, what it silently switches off):
+  `references/project-map.md`, "Replaying the payload".
 - Keep the helper's `#` inventory comment — the block naming each payload entry and what
   it changes — in step with the payload in the same commit. It is the only statement of
   what the deltas ARE; a stale line reads as intentional.
@@ -273,10 +291,33 @@ Sibling of `omarchy-reinstall-configs`, but it replays ONLY the Hurunagus deltas
 the workspace, not the payload) + `system_files/usr/share/hurunagus/theme.conf` (`THEME=`/`BACKGROUND=`). Helper: `system_files/usr/bin/omarchy-hurunagus-configs` (chmod +x, user-run, never autorun). `build.sh` seeds `/etc/skel` from that same payload — one source of truth, so never keep a second copy under `system_files/etc/skel/`.
 - Discovered by the dispatcher with no registration step: `/usr/bin/omarchy` scans `$OMARCHY_BIN_DIR/omarchy-*` (= `/usr/bin`), and the filename stem after `omarchy-` splits into route group + name. So `omarchy-hurunagus-configs` auto-registers as `omarchy hurunagus configs`; it only needs a `# omarchy:summary=` header (`args`/`examples` optional). **Pitfall: the route must be typed in full** — the dispatcher registers only `omarchy hurunagus configs`, and there is no `omarchy-hurunagus` group binary, so `omarchy hurunagus`, `omarchy hurunagus config` (singular) or `omarchy hurunagus-configs` all print `Unknown Omarchy command: omarchy ...` even on a correctly updated box. The bare binary name is the reliable invocation; add a `group=`/`name=` header only if you want a different route. Verify metadata with the same regex the dispatcher uses: `^[[:space:]]*#[[:space:]]*omarchy:([[:alnum:]_-]+)=(.*)$`.
 - Per-file policy to copy from `omedora-seed-config`: missing→write, byte-identical→no-op, differs→back up `<path>.pre-hurunagus-<ts>` then write, `..` paths refused, never write outside `$HOME`.
+- **Stamp the destination after every write (`touch "$dst"`) — `cp -a` carries the IMAGE's timestamps, and everything in the image is stamped 1970 for reproducibility.** A replaced file then keeps an mtime OLDER than the copy it replaced, and anything that keys on mtime reads it as unchanged. Quickshell's compiled-QML cache is one: it compiles to `~/.cache/quickshell/qmlcache` and reuses an entry whose source does not look newer than the compile, so a plugin updated this way kept executing its PREVIOUS compiled component while the new file sat on disk beside it — the symptom is a new panel whose chrome renders while its old content/logic still runs, which reads as "the update did not ship". Keep the backup's own timestamp (that file IS the old one) and stamp only the payload write. It costs nothing on a replay because `identical` is decided by `cmp` on content, not by mtime. **A machine already bitten needs a manual repair** — a replay finds its content identical and writes nothing: `find ~/.config/omarchy/plugins -type f -not -newermt 1971-01-01 -exec touch {} +` then restart the shell (`omarchy-restart-shell`). Note the counter-case: a freshly seeded `/etc/skel` for a NEW user cannot be bitten (no cache entry predates it), so this only ever hits existing `$HOME`s that already ran an older payload.
 - **A user plugin and a menu-extension file are legitimate payload deltas.**
   `plugins/<id>/{manifest.json,<Entry>.qml,README.md}` lands under
-  `~/.config/omarchy/plugins/` where the shell already scans, so no enable step
-  is needed after a replay; `extensions/omarchy-menu.jsonc` is a user-extension
+  `~/.config/omarchy/plugins/` where the shell already scans — but landing the FILES is
+  not ENABLING the plugin, and that difference is the whole trap: a BAR WIDGET is enabled
+  by naming it in the bar layout, while a PANEL (or anything without a bar slot) needs an
+  explicit entry in `shell.json`'s `plugins` array — `"plugins": [{"id": "<id>"}]`, which
+  is what `omarchy plugin enable <id>` writes. Ship the plugin files and the menu row
+  without that entry and the panel is inert on every machine: `omarchy-shell shell summon
+  <id>` does nothing, `omarchy-shell shell listPlugins` reports `"enabled": false`, and
+  because a panel has no bar slot to click, it reads as "the panel is broken" while the
+  plugin's files sit right there. (Real case: the weather board shipped in one commit and
+  its `"plugins": []` stayed empty until the next, whose build then failed — so the fix
+  existed in git, on the dev box by hand, and on no image.) Check `listPlugins` for
+  `enabled: true` — but never use its `active` flag to test whether a panel is SHOWING: a
+  summoned, fully-rendered full-screen panel still reports `active: false`, and so does
+  every panel that was never summoned, so the flag carries no signal either way. Prove a
+  panel by hiding the other overlay surfaces first, running `omarchy-shell shell summon
+  <id>`, and screenshotting it against a baseline shot taken with everything hidden — a
+  bar-widget popup the user already had open otherwise passes for the panel you summoned.
+  Also remember the payload only reaches a machine that RUNS the helper —
+  it is user-invoked, so a rebase or a reboot never replays it by itself; and **a plugin's
+  own choices ride in that same shell.json entry** — settings are inline keys beside
+  `"id"`, which is exactly what the shell's settings panel writes
+  (`shell.updateEntryInline`), e.g. `{"id":"user.weather","windUnit":"mph"}`. So a
+  preference set on the dev box belongs in the payload's shell.json too, or every other
+  machine keeps the code default; `extensions/omarchy-menu.jsonc` is a user-extension
   file the shell merges over the stock menu. Ship the stock template WITH the
   added row rather than a one-row stub, so a machine already holding the
   template stays byte-identical.
@@ -289,6 +330,14 @@ the workspace, not the payload) + `system_files/usr/share/hurunagus/theme.conf` 
   `HURUNAGUS_CONFIGS_DIR=<checkout>/system_files/usr/share/hurunagus/config omarchy-hurunagus-configs --plan --no-theme`.
   Any `backup` line means the payload disagrees with the live arrangement —
   usually widget order, or a frozen stock file that has since drifted.
+- **A panel's data layer is part of the delta.** A board that shells out to a helper
+  (`~/.hermes/scripts/<probe>.py` and the like) is half-shipped if only the plugin goes in:
+  a fresh machine gets the board and an empty readout, because the panel's `Process`
+  resolves the script through `$HOME`. The payload tree is `$HOME`-relative, so ship the
+  script in it (`.hermes/scripts/<probe>.py`) — and say plainly that the payload now OWNS
+  that path: a later live edit to it is reverted by the next replay (after a backup), so
+  the edit has to be mirrored into the image. The user chooses: payload-owned (every
+  machine gets data) or agent-side only (the board degrades to "probe unavailable").
 - **Shipping a whole stock file freezes it**: the payload copy wins over later
   package/upstream edits on every replay (after a backup). Fine for `shell.json`
   and the menu-extension template, but say it out loud when adding a new one, and

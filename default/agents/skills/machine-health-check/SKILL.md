@@ -166,6 +166,37 @@ against [`references/known-benign.md`](references/known-benign.md) **and** the h
 own "closed / accepted" list in `references/hosts.md` before writing anything up.
 Anything in either file is **not** a finding — list it as known noise and move on.
 
+## An unexplained power-off or reboot (any host)
+
+The user says a box "just died", rebooted itself, or was off all night. Work it in this
+order — the answer is almost always in how the previous boot *ended*, not in what it logged.
+
+```bash
+journalctl --list-boots --no-pager | tail -6      # a leap in the list = the time it was off
+journalctl -b -1 -n 3 -o short-iso --no-pager     # how did the previous boot finish?
+```
+
+- **A clean shutdown always ends in systemd's teardown** — `Unmounting|Unmounted|Stopping|
+  Stopped|Reached target|Deactivated|systemd-shutdown`. If the final line is instead a routine
+  message (an `rclone` cache line, a service's own log), the boot was cut mid-flight: hard
+  power loss or a hardware fault.
+- **Confirm it from the filesystem on the next boot:** btrfs `start tree-log replay`, ext4
+  `recovering journal`, the vfat ESP's `Dirty bit is set. Fs was not properly unmounted`
+  (auto-cleared), and journald's `user-1000.journal corrupted or uncleanly shut down, renaming
+  and replacing` — that orphan `*.journal~` file is stamped with the cut time.
+- **What rules software out:** no MCE, no AER/PCIe error, no NVMe I/O error, no thermal
+  critical, no watchdog, no panic — and `tainted` with **bit 4 (MACHINE_CHECK) clear**.
+- **Never test the *current* boot with this predicate.** It has no end yet, so its last line
+  is just the newest log message and every running box looks "unclean". Only boots with a
+  successor can be judged this way.
+- **Then ask the physical questions, because the OS cannot answer them:** was there a bang or
+  pop, and did anything else on that circuit drop? Only this box dying points at its own
+  power path (brick/PSU/mainboard) rather than the mains — and on a host with no battery and
+  no UPS client, "was it the mains?" is unanswerable from the journal. Say that instead of
+  guessing.
+- Validate any predicate you build on this against real boots before trusting it: the cut
+  boot must flag, cleanly rebooted ones must not.
+
 ## Continuous hardware watch (power-path faults)
 
 `scripts/hw-watch.py` is the unprivileged sampler behind the 5-minute watchdog on
@@ -266,7 +297,18 @@ bootc/rpm-ostree update is only real after a reboot, so check **all** of:
 upgrade is only half-done if the desktop-app set or the migration queue did not move:
 `rpm -q omedora omedora-settings` (the NEVRA embeds the COPR build's git commit, so it tells you
 *which* payload change landed), the apps the base added, the ones the image excludes, and the
-commands the fork prunes (they must stay absent). For migrations, **do not trust the journal**:
+commands the fork prunes (they must stay absent). **A config replay is a second change to
+verify, and it is easy to miss.** If the user also ran the payload restore
+(`omarchy-hurunagus-configs`, or anything else that rewrites `~/.config/omarchy/shell.json`),
+check what the rewrite switched off: Omarchy defines *enabled* as "the id is referenced in
+`shell.json`", so a locally enabled panel/overlay the payload does not carry silently goes
+`disabled` and its summon command turns into a no-op — `omarchy plugin list --json`, look for
+`enabled: false`. Restore it with `omarchy plugin enable <id>`, then confirm in the live
+registry (`omarchy-shell shell listPlugins` → `enabled: true`) — `plugin list` only reads the
+file, and the file is exactly what the replay rewrote. Mechanics, the `--plan` dry run and the
+backup-naming trap: `fedora-atomic-hurunagus`, `references/project-map.md`, "Replaying the
+payload".
+For migrations, **do not trust the journal**:
 after this box's 4.5 upgrade neither the system nor the user journal contained a single
 `Running migration` line, yet the run had happened two minutes after boot. The authoritative
 signal is the marker mtimes -

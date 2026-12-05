@@ -338,4 +338,9 @@ grep -qE '^Source3:[[:space:]]+monado-xreal\.README\.package\.md$' "$MONADO" \
   && pass "monado-xreal README documents enabling 6DoF and planes" \
   || fail "monado-xreal README documents enabling 6DoF and planes"
 
+hypr_version=$(sed -nE 's/^Version:[[:space:]]+([0-9.]+)$/\1/p' "$COPR/hyprland.spec" | head -n1)
+grep -qxE "Requires:[[:space:]]+hyprland-no-session >= ${hypr_version//./\\.}" "$COPR/omedora.spec" \
+  && pass "omedora.spec requires the packaged Hyprland ($hypr_version) so the payload and compositor move together" \
+  || fail "omedora.spec requires the packaged Hyprland ($hypr_version) so the payload and compositor move together"
+
 echo "# all HypXR spec tests passed"

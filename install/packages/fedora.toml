@@ -840,3 +840,272 @@ reason = "Install > Style > Font > Bitstream Vera Mono; see [ttf-meslo-nerd]."
 [ttf-iosevka-nerd]
 source = "skip"
 reason = "Install > Style > Font > Iosevka; see [ttf-meslo-nerd]."
+
+# --- Omarchy 4.6 base and menu packages -------------------------------------
+
+[adwaita-cursors]
+source = "dnf"
+names = ["adwaita-cursor-theme"]
+reason = "Arch/Fedora name translation. New Omarchy 4.6 base package."
+
+[nodejs]
+source = "dnf"
+names = ["nodejs22"]
+reason = "Fedora 44 versions Node.js (nodejs22 provides `nodejs`, the default stream); dnf resolves no package named plain `nodejs`. New Omarchy 4.6 base package."
+
+[noto-fonts-cjk-vf]
+source = "dnf"
+names = ["google-noto-sans-cjk-vf-fonts", "google-noto-serif-cjk-vf-fonts"]
+reason = "Variable-font CJK Noto, replacing noto-fonts-cjk in Omarchy 4.6's base."
+
+[xorg-xrandr]
+source = "dnf"
+names = ["xrandr"]
+reason = "Arch/Fedora name translation (Wine tray menus need it). New Omarchy 4.6 base package."
+
+[terminus-font]
+source = "skip"
+reason = "Console font for Omarchy's boot splash and kmscon setup, both Arch-only; Fedora keeps Plymouth and its own console font."
+
+[greetd]
+source = "skip"
+reason = "Omarchy 4.6 replaces SDDM with greetd. Omedora keeps GDM and never switches the display manager on Fedora (install/login/greetd.sh and migration 1795834060 are Arch-only)."
+
+[kmscon]
+source = "skip"
+reason = "Draws Omarchy's post-factory-reset setup; Arch-only with greetd (see [greetd])."
+
+[seatd]
+source = "skip"
+reason = "Seat daemon for Omarchy's greetd greeter session; Fedora keeps GDM (see [greetd])."
+
+[sway]
+source = "skip"
+reason = "Compositor for Omarchy's greetd greeter; Fedora keeps GDM (see [greetd])."
+
+["wlroots0.20"]
+source = "skip"
+reason = "Library for the greetd greeter's sway; Fedora keeps GDM (see [greetd])."
+
+[omarchy-boot-secure]
+source = "skip"
+reason = "Omarchy's UEFI Secure Boot signing for its own boot images (Limine/UKI). Fedora boots shim-signed kernels; Setup > Security > Secure Boot is Arch-only."
+
+[omarchy-screensaver]
+source = "skip"
+reason = "TODO(copr): Omarchy's native screensaver app; needs a COPR spec. Until then omarchy-launch-screensaver has nothing to run on Fedora."
+
+[omarchy-themes-intros]
+source = "skip"
+reason = "TODO(copr): boot-intro and theme intro clips, split out of the omarchy package in 4.6; needs a COPR spec (data only)."
+
+[omarchy-themes-loops]
+source = "skip"
+reason = "TODO(copr): theme background loops, split out of the omarchy package in 4.6; needs a COPR spec (data only)."
+
+[omarchy-local-ai]
+source = "skip"
+reason = "Local model runtime for the agents panel (podman + per-model systemd units). Not packaged for Fedora; its migrations are Arch-only."
+
+[fantasi]
+source = "skip"
+reason = "TODO(copr): Omarchy's image maker (omacom app, new 4.6 base package); needs a COPR spec."
+
+[flowtunes]
+source = "skip"
+reason = "TODO(copr): Omarchy's music app (omacom app, new 4.6 base package); needs a COPR spec."
+
+[folio]
+source = "skip"
+reason = "TODO(copr), release blocker: Omarchy 4.6's file manager. omarchy-launch-files, the portal FileChooser and the dock call it; needs a COPR spec. Nautilus stays installed meanwhile."
+
+[omaview]
+source = "skip"
+reason = "TODO(copr), release blocker: Omarchy 4.6's image/video viewer (screen-recording and download notifications open it); needs a COPR spec. imv and mpv stay installed meanwhile."
+
+[plain]
+source = "skip"
+reason = "TODO(copr): Omarchy 4.6's default text editor; needs a COPR spec. omarchy-launch-editor falls back to nvim without it. Setup > Defaults > Editor > Plain is hidden on Fedora."
+
+[qtengine]
+source = "skip"
+reason = "TODO(copr), release blocker: Qt platform theme; 4.6's envs.lua sets QT_QPA_PLATFORMTHEME=qtengine, so Qt apps lose theming without it. Needs a COPR spec."
+
+[pi-coding-agent]
+source = "skip"
+reason = "No coding agent is installed out of the box on Fedora; agents install from Install > AI > CLI (mise, bin/fedora/install-ai-cli)."
+
+[playwright-cli]
+source = "skip"
+reason = "TODO(copr): npm-based browser automation CLI the agents use; not packaged for Fedora. A user's mise playwright stays (migration 1796437732)."
+
+[maplemono-nf-cn-basic]
+source = "skip"
+reason = "Maple Mono NF CN, the CJK-region terminal font; not packaged for Fedora. Install > Style > Font > Maple is hidden on Fedora."
+
+[maplemono-nf-cn]
+source = "skip"
+reason = "See [maplemono-nf-cn-basic]."
+
+# Coding agents: Omarchy's repository packages. On Fedora omarchy-install-ai-cli
+# installs them with mise (install/packages/fedora-ai-cli.list), so the package
+# names never resolve; the Install rows stay, the Remove rows never show.
+
+[openai-codex]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[grok-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[opencode]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[github-copilot-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[crush-bin]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[cursor-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[antigravity-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[muse-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[oh-my-pi]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[openrouter-ori]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[kimi-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[qwen-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[deepseek-dsh]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[minimax-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[freebuff]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[kilocode-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[devin-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[amp-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[github-cli]
+source = "dnf"
+names = ["gh"]
+reason = "Arch/Fedora name translation (Setup > Git and Install > CLI > GitHub)."
+
+[basecamp-cli]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > Basecamp is hidden on Fedora."
+
+[hey-cli]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > HEY is hidden on Fedora."
+
+[hunk]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > Hunk is hidden on Fedora."
+
+[cloudflare-cli]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > Cloudflare is hidden on Fedora."
+
+[gamemode]
+source = "dnf"
+names = ["gamemode"]
+reason = "Same name in Fedora main (Install > Gaming > Tools)."
+
+[gamescope]
+source = "dnf"
+names = ["gamescope"]
+reason = "Same name in Fedora main (Install > Gaming > Tools)."
+
+[mangohud]
+source = "dnf"
+names = ["mangohud"]
+reason = "Same name in Fedora main (Install > Gaming > Tools)."
+
+[lib32-gamemode]
+source = "dnf"
+names = ["gamemode.i686"]
+reason = "Fedora ships 32-bit libraries as the .i686 build of the same package."
+
+[lib32-mangohud]
+source = "dnf"
+names = ["mangohud.i686"]
+reason = "Fedora ships 32-bit libraries as the .i686 build of the same package."
+
+[steam-devices]
+source = "dnf"
+names = ["steam-devices"]
+reason = "Same name on Fedora (controller udev rules)."
+
+[nvidia-prime]
+source = "skip"
+reason = "Arch's prime-run wrapper for hybrid NVIDIA laptops; Fedora's NVIDIA driver (RPM Fusion) ships its own offload setup."
+
+[xpadneo]
+source = "skip"
+reason = "Xbox controller driver from Omarchy's linux-omarchy kernel line; kernel modules are Fedora's. Its migrations are Arch-only."
+
+[ladybird-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Browser > Ladybird is hidden on Fedora."
+
+[hex-bin]
+source = "skip"
+reason = "AUR binary (Hex dictation); not packaged for Fedora. Setup > Defaults > Dictation > Hex is hidden on Fedora."
+
+[dingtalk-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Service > DingTalk is hidden on Fedora."
+
+[wechat-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Service > WeChat is hidden on Fedora."
+
+[epic-games-launcher-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Gaming > Epic is hidden on Fedora (Heroic covers Epic)."
+
+[opencode-desktop]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > AI > Desktop > OpenCode is hidden on Fedora."
+
+[antigravity]
+source = "skip"
+reason = "Omarchy repository package (Google Antigravity desktop); not packaged for Fedora. Install > AI > Desktop > Antigravity is hidden on Fedora."

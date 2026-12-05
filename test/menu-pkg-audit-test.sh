@@ -89,11 +89,17 @@ PARTIAL_SKIPS = {
   ("install.gaming.lutris", "lib32-nvidia-580xx-utils"): "NVIDIA lib32 userspace comes with the user's driver",
   ("install.gaming.heroic", "lib32-nvidia-utils"): "NVIDIA lib32 userspace comes with the user's driver",
   ("install.gaming.heroic", "lib32-nvidia-580xx-utils"): "NVIDIA lib32 userspace comes with the user's driver",
+  ("install.gaming.steam", "nvidia-prime"): "hybrid-GPU offload comes with Fedora's NVIDIA driver",
+  ("install.gaming.lutris", "nvidia-prime"): "hybrid-GPU offload comes with Fedora's NVIDIA driver",
+  ("install.gaming.heroic", "nvidia-prime"): "hybrid-GPU offload comes with Fedora's NVIDIA driver",
+  ("install.preinstalls", "fantasi"): "bulk reinstall of the removable preinstalls; the rest install (fantasi awaits a COPR spec)",
+  ("install.preinstalls", "flowtunes"): "bulk reinstall of the removable preinstalls; the rest install (flowtunes awaits a COPR spec)",
 }
 
 # Installers that take their packages from the action rather than from a
 # literal in their own body: <command> <display-name> <packages> ...
-PACKAGE_ARG_COMMANDS = {"omarchy-install-app": 1, "omarchy-install-and-launch": 1, "omarchy-install-font": 1}
+# omarchy-pkg-add-curated <packages>: on Fedora it hands its words to omarchy-pkg-add.
+PACKAGE_ARG_COMMANDS = {"omarchy-install-app": 1, "omarchy-install-and-launch": 1, "omarchy-install-font": 1, "omarchy-pkg-add-curated": 0}
 
 NAME = r"[A-Za-z0-9@_][A-Za-z0-9@._+-]*"
 GUARD = re.compile(rf"omarchy-pkg-(?:present|missing)((?:[ \t]+{NAME})+)")

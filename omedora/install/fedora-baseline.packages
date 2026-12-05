@@ -34,3 +34,11 @@ util-linux-script
 perl-JSON-PP
 perl-Encode
 libxkbcommon-utils
+
+# Omarchy 4.6 swapped these out of its base for Google Chrome and its own apps
+# (folio, omaview), which Fedora doesn't have (fedora.toml). They stay Fedora's
+# browser, file manager and viewers until those apps are packaged.
+chromium
+nautilus
+imv
+mpv

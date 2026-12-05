@@ -919,8 +919,9 @@ source = "skip"
 reason = "TODO(copr): Omarchy's music app (omacom app, new 4.6 base package); needs a COPR spec."
 
 [folio]
-source = "skip"
-reason = "TODO(copr), release blocker: Omarchy 4.6's file manager. omarchy-launch-files, the portal FileChooser and the dock call it; needs a COPR spec. Nautilus stays installed meanwhile."
+source = "dnf"
+names = ["folio"]
+reason = "Files, Omarchy 4.6's file manager (Qt6, github.com/omacom/folio): omarchy-launch-files, the dock and the portal FileChooser call it. Not in Fedora; built from source by omedora/packaging/copr/folio.spec (CMake). Its org.freedesktop.FileManager1 service is left to Nautilus, which stays on Fedora (the baseline and GNOME both use it)."
 
 [omaview]
 source = "dnf"

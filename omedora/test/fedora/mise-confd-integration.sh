@@ -1,13 +1,13 @@
 #!/bin/bash
 #
-# L2: the mise Omedora ships reads Omarchy 4.5's system config cleanly.
+# L2: the mise Omedora ships reads Omarchy's system config cleanly.
 #
 # omedora-settings installs etc/mise/conf.d/omarchy*.toml into /etc/mise/conf.d.
-# They use keys a too-old mise rejects or ignores: [wrappers.*], lazy and
-# auto_update tool options, upgrade.auto_prune and system_{installs,shims}_dir.
-# Install mise from the Omedora COPR, lay the files out as the spec does, and
-# require that mise lists all three, reports no unknown field, applies the
-# settings, and creates lazy shims with `mise reshim --system`.
+# Since 4.6 they hold settings only (upgrade.auto_prune, hook_env.cache_ttl),
+# which a too-old mise rejects or ignores, and a tools file that declares
+# nothing. Install mise from the Omedora COPR, lay the files out as the spec
+# does, and require that mise lists both, reports no unknown field, and applies
+# the settings.
 #
 # Runs as root inside omedora-test:fedora<N> (called from integration.sh);
 # mise itself runs as the image's omedora user, offline.
@@ -51,13 +51,9 @@ for source in "$REPO"/etc/mise/conf.d/omarchy*.toml; do
 done
 cleanup() { rm -f "${installed_files[@]}" "$confd/zz-omedora-bogus.toml"; }
 trap cleanup EXIT
-# The agent-account wrappers ship as a reference copy, not in /etc (no agent
-# shims on Fedora by default, see mise-tools-fedora.list). This test still
-# installs the upstream file to prove our mise parses it for a user who opts in.
 for source in "$REPO"/etc/mise/conf.d/omarchy*.toml; do
   name=${source##*/}
   grep -qF "%{_sysconfdir}/mise/conf.d/$name" "$REPO/omedora/packaging/copr/omedora-settings.spec" \
-    || grep -qF "etc-overrides/mise/conf.d/$name" "$REPO/omedora/packaging/copr/omedora-settings.spec" \
     || fail "omedora-settings packages $name"
 done
 pass "omedora-settings packages every conf.d file mirrored here"
@@ -69,14 +65,14 @@ as_user() {
 
 echo "=== mise reads Omarchy's system config ==="
 config_ls=$(as_user 'mise config ls 2>/tmp/mise-config-ls.err')
-for file in omarchy.toml omarchy-tools.toml omarchy-agent-accounts.toml; do
+for file in omarchy.toml omarchy-tools.toml; do
   assert_output_contains "mise config ls lists $confd/$file" "$config_ls" "$confd/$file"
 done
 
 as_user 'mise settings ls >/dev/null 2>/tmp/mise-settings.err; mise ls >/dev/null 2>/tmp/mise-ls.err; mise reshim --system 2>/tmp/mise-reshim.err'
 warnings=$(cat /tmp/mise-config-ls.err /tmp/mise-settings.err /tmp/mise-ls.err /tmp/mise-reshim.err | grep -i 'unknown' || true)
 if [[ -z $warnings ]]; then
-  pass "mise reports no unknown field in Omarchy's conf.d (wrappers, settings, tool options)"
+  pass "mise reports no unknown field in Omarchy's conf.d"
 else
   printf '%s\n' "$warnings" >&2
   fail "mise reports no unknown field in Omarchy's conf.d"
@@ -92,15 +88,7 @@ assert_output_contains "mise flags an unknown section (negative control)" "$bogu
 
 assert_equals "upgrade.auto_prune is false system-wide" \
   "$(as_user 'mise settings get upgrade.auto_prune 2>/dev/null')" "false"
-assert_equals "system_installs_dir resolves into the user's home" \
-  "$(as_user 'mise settings get system_installs_dir 2>/dev/null')" "/home/$user/.local/share/mise/installs"
-assert_equals "system_shims_dir resolves into the user's home" \
-  "$(as_user 'mise settings get system_shims_dir 2>/dev/null')" "/home/$user/.local/share/mise/shims"
+assert_equals "hook_env.cache_ttl is 5s system-wide" \
+  "$(as_user 'mise settings get hook_env.cache_ttl 2>/dev/null')" "5s"
 
-# lazy = true tools get a shim before they are installed; the first run
-# installs them. A mise that ignored `lazy` would create none.
-shims=/home/$user/.local/share/mise/shims
-[[ -L $shims/claude && $(readlink "$shims/claude") == */mise ]] \
-  && pass "mise reshim --system creates the lazy claude shim" \
-  || { ls -la "$shims" >&2 2>/dev/null; fail "mise reshim --system creates the lazy claude shim"; }
 rm -rf "/home/$user/.local/share/mise" "/home/$user/.cache/mise" "/home/$user/.local/state/mise"

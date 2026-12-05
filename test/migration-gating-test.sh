@@ -82,11 +82,14 @@ REVIEWED_WAITS["1791382872.sh"]='waits for /etc/mise/conf.d/omarchy-tools.toml, 
 REVIEWED_WAITS["1792504295.sh"]='waits only while the system mise tools list is non-empty and lacks qwen; 4.6 declares no tools, so the list is empty and it exits 0.'
 REVIEWED_WAITS["1795692660.sh"]='waits for omarchy-clock-resync.service and .timer in /usr/lib/systemd/user, which omedora-settings installs.'
 REVIEWED_WAITS["1796163594.sh"]='waits for $OMARCHY_PATH/config/cliamp/config.toml, shipped with config/ by omedora-settings; runs only when cliamp is installed.'
+REVIEWED_WAITS["1796437732.sh"]='Fedora only; waits for the empty omarchy-tools.toml, which omedora-settings ships with the same update.'
 for f in "$MIGRATIONS_DIR"/*.sh; do
   base=$(basename "$f")
   grep -vE '^[[:space:]]*#' "$f" | grep -qE '(^|[^0-9])exit 75([^0-9]|$)' || continue
-  if is_gated "$f"; then
-    pass "$base: can wait (exit 75) but is Fedora-gated"
+  # Stricter than is_gated: a Fedora-only migration ("fedora" ]] || exit 0)
+  # still runs, and waits, on Fedora.
+  if grep -Eq '"fedora" \]\] && exit 0' "$f"; then
+    pass "$base: can wait (exit 75) but is skipped on Fedora"
   elif [[ -n ${REVIEWED_WAITS[$base]:-} ]]; then
     pass "$base: waits on something Fedora ships (${REVIEWED_WAITS[$base]})"
   else

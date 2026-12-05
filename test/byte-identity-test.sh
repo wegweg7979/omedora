@@ -95,6 +95,11 @@ ALLOW["bin/omarchy-system-lock"]='omarchy-shell lock lock >/dev/null'
 ALLOW["migrations/1787815267.sh"]='  sudo systemctl daemon-reload
   sudo systemctl try-reload-or-restart cups.service'
 
+# omarchy-install-ai-cli: Fedora has no agent packages, so the install step
+# moves into the else arm of a distro branch whose Fedora arm installs the agent
+# with mise (bin/fedora/install-ai-cli). The line is re-added, indented.
+ALLOW["bin/omarchy-install-ai-cli"]='omarchy-pkg-add-curated "$package" || exit'
+
 ALLOW["bin/omarchy-update"]='if [[ -z ${OMARCHY_UPDATE_LOGGED:-} ]]; then
 trap '"'"'echo ""; echo -e "\033[0;31m$(omarchy-i18n update.failed)\n\n$(omarchy-i18n update.failedReview)\n\n$(omarchy-i18n update.failedHelp https://omarchy.org/discord)\033[0m"'"'"' ERR'
 

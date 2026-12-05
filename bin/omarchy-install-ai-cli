@@ -82,7 +82,12 @@ fi
 # Every agent is one of Omarchy's curated apps, so installing it asks for no
 # password at the machine. pkexec's 126, a prompt dismissed where one is shown,
 # is passed on as is.
-omarchy-pkg-add-curated "$package" || exit
+# omedora: Fedora has no agent packages; mise installs the agent for this user.
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+  "$(dirname -- "${BASH_SOURCE[0]}")/fedora/install-ai-cli" "$agent" || exit
+else
+  omarchy-pkg-add-curated "$package" || exit
+fi
 installed >/dev/null || exit 1
 
 # An installed agent gets its account dispatcher, herdr's hooks, a launcher of

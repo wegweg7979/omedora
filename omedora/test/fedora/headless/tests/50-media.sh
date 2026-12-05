@@ -10,9 +10,11 @@
 #      on its socket.
 #   3. Theme intros: owe plays each theme's intro clip through libmpv, and these
 #      are H.264 High profile. Decode every shipped intro with the installed
-#      libavcodec (ffmpeg, the same library libmpv uses) and with mpv itself,
-#      so a codec stack that can't decode them fails here instead of showing a
-#      blank intro.
+#      libavcodec (ffmpeg, the same library libmpv uses), and check owe's
+#      libmpv resolves, so a codec stack that can't decode them fails here
+#      instead of showing a blank intro. 4.6 dropped the mpv player from the
+#      base set (omaview replaced it); when mpv is installed anyway, it also
+#      plays one intro.
 #   4. Video thumbnails: the lock poster frame and the image picker's video
 #      thumbnails come from ffmpegthumbnailer.
 #
@@ -70,11 +72,24 @@ else
   (( ${#bad[@]} == 0 )) \
     && pass "every intro decodes with the installed libavcodec ($(<"$ARTIFACTS/intro-codec.txt"))" \
     || _fail_with_artifacts "every intro decodes with the installed libavcodec (failed: ${bad[*]})"
-  if timeout 30 mpv --no-config --really-quiet --vo=null --ao=null --hwdec=no --frames=10 \
-    "${intros[0]}" >"$ARTIFACTS/intro-mpv.log" 2>&1; then
-    pass "mpv (libmpv's decoder stack) plays an intro"
+  # owe-render is the owe process that decodes video (owe and owed are the
+  # client and daemon).
+  owe_bin=$(command -v owe-render || true)
+  if [[ -n $owe_bin ]] && ldd "$owe_bin" >"$ARTIFACTS/owe-ldd.txt" 2>&1 \
+    && grep -q 'libmpv\.so' "$ARTIFACTS/owe-ldd.txt" && ! grep -q 'not found' "$ARTIFACTS/owe-ldd.txt"; then
+    pass "owe-render links a resolvable libmpv (the intro player)"
   else
-    _fail_with_artifacts "mpv (libmpv's decoder stack) plays an intro"
+    _fail_with_artifacts "owe-render links a resolvable libmpv (the intro player)"
+  fi
+  if command -v mpv >/dev/null 2>&1; then
+    if timeout 30 mpv --no-config --really-quiet --vo=null --ao=null --hwdec=no --frames=10 \
+      "${intros[0]}" >"$ARTIFACTS/intro-mpv.log" 2>&1; then
+      pass "mpv (libmpv's decoder stack) plays an intro"
+    else
+      _fail_with_artifacts "mpv (libmpv's decoder stack) plays an intro"
+    fi
+  else
+    pass "# SKIP mpv plays an intro: mpv is not installed (4.6 dropped it from the base set)"
   fi
 fi
 

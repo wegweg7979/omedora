@@ -35,10 +35,16 @@ perl-JSON-PP
 perl-Encode
 libxkbcommon-utils
 
-# Omarchy 4.6 swapped these out of its base for Google Chrome and its own apps
-# (folio, omaview), which Fedora doesn't have (fedora.toml). They stay Fedora's
-# browser, file manager and viewers until those apps are packaged.
+# Omarchy 4.6 swapped these out of its base for Google Chrome and its own apps.
+# Chromium stays Fedora's browser (Google Chrome isn't packaged here). Nautilus
+# stays beside Files (folio): it keeps org.freedesktop.FileManager1, which both
+# own, and GNOME on Workstation needs it; Omarchy's mimeapps.list still opens
+# folders in Files. omaview replaced imv and mpv, so those are no longer
+# installed (an install that has them keeps them).
 chromium
 nautilus
-imv
-mpv
+
+# The theme stills, which 4.6 moved out of its git tree into a package the
+# omarchy package depends on (not into omarchy-base.packages). Without it no
+# theme has a background on Fedora.
+omarchy-themes-backgrounds

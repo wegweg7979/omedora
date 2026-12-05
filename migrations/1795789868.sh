@@ -2,7 +2,7 @@ echo "Enable Panel Self Refresh on the Anduril BlueChip"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/anduril/fix-anduril-bluechip-boot.sh. Adds
 # msm.psr_enabled=1 to the bluechip boot drop-in and rebuilds the boot image

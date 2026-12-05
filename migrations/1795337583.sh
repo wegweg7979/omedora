@@ -2,7 +2,7 @@ echo "Install the Surface Laptop 7 13.8\"'s Wi-Fi and Bluetooth addresses, iptsd
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/microsoft/surface-laptop-7.sh. Without the addresses
 # Bluetooth has no controller, iptsd gives the touchpad its gestures and runs

@@ -2,7 +2,7 @@ echo "Socket-activate CUPS so cupsd starts on demand"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 pending=/var/lib/omarchy/migrations/1795788620-cups-socket
 

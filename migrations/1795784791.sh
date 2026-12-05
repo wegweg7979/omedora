@@ -2,7 +2,7 @@ echo "Set transparent huge pages to madvise and cap systemd journal size"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 thp_dropin=/etc/tmpfiles.d/omarchy-thp.conf
 journal_dropin=/etc/systemd/journald.conf.d/10-omarchy.conf

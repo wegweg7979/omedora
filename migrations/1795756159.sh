@@ -2,7 +2,7 @@ echo "Enable Intel HWP dynamic boost for snappier I/O wakeups"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 boost=/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost
 dropin=/etc/tmpfiles.d/omarchy-intel-hwp-boost.conf

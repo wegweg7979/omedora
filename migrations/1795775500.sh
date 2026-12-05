@@ -2,7 +2,7 @@ echo "Enable Wi-Fi power save on Intel Meteor Lake CNVi Wi-Fi 6E (AX211)"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 if ! omarchy-hw-pci 8086:7e40; then
   exit 0

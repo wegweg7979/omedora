@@ -2,7 +2,7 @@ echo "Protect desktop session slice from swap-out and CPU starvation"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 drop_in=/etc/systemd/user/session.slice.d/10-omarchy.conf
 if [[ ! -f $drop_in ]]; then

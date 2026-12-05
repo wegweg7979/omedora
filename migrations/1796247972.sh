@@ -2,7 +2,7 @@ echo "Switch multi-kernel linux-omarchy NVIDIA systems from DKMS to prebuilt mod
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # 1793685083 skipped machines that kept another kernel alongside linux-omarchy
 # (such as 1789325478 keeping Arch's linux for recovery). Under EFI Secure Boot

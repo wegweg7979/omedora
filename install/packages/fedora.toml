@@ -83,6 +83,11 @@ names = ["python3-gobject"]
 source = "dnf"
 names = ["python3-poetry-core"]
 
+[python-yaml]
+source = "dnf"
+names = ["python3-pyyaml"]
+reason = "Arch's python-yaml is Fedora's python3-pyyaml. Migration 1795799308 adds it only when the user's udiskie config names a LUKS keyfile and the system python cannot import yaml; the RPM is baked in the image, so on the immutable host the add is satisfied rather than aborting the queue."
+
 [fd]
 source = "dnf"
 names = ["fd-find"]
@@ -307,8 +312,9 @@ source = "skip"
 reason = "Pacman database query tool; nonsensical on Fedora (dnf-query is the analog and packagers don't typically need it)."
 
 [gnome-themes-extra]
-source = "skip"
-reason = "Fedora's GNOME theming differs; adw-gtk3-theme is the modern equivalent for Adwaita-like styling. Skip until omedora has a GTK theming story on Fedora."
+source = "dnf"
+names = ["adw-gtk3-theme"]
+reason = "Arch's gnome-themes-extra is the Adwaita GTK3 sheets (plus GNOME icon themes); Fedora has no such package, and adw-gtk3-theme is the modern equivalent the ecosystem uses — the libadwaita look ported to GTK 3, one sheet per mode. Baking it lets omarchy-theme-set-gnome name a theme whose dark variant actually resolves, instead of being left on plain Adwaita (Fedora main + updates carry 6.5-1.fc45). It ships gtk-3.0 AND gtk-4.0 sheets, so the same name serves both toolkits; a theme without a gtk-4.0 sheet falls back to Adwaita and follows color-scheme."
 
 [inetutils]
 source = "skip"
@@ -1117,3 +1123,30 @@ reason = "Omarchy repository package; not packaged for Fedora. Install > AI > De
 [antigravity]
 source = "skip"
 reason = "Omarchy repository package (Google Antigravity desktop); not packaged for Fedora. Install > AI > Desktop > Antigravity is hidden on Fedora."
+# CJK input methods: engines the user does not want. These are skip entries, not
+# EXCLUDED_PACKAGES lines, because something ADDS them at runtime:
+# migrations/1791367434.sh runs `omarchy-pkg-add fcitx5-mozc fcitx5-hangul
+# fcitx5-chinese-addons fcitx5-chewing`, and Setup > Typing > Input Methods does
+# the same per engine. `add` on a skip entry prints the reason and exits 0, so
+# the migration queue continues; an excluded-but-unmapped package instead answers
+# "bake it into the image build" and exits 1, which aborts every later migration
+# (the trap documented in build.sh's EXCLUDED_PACKAGES comment).
+[fcitx5-mozc]
+source = "skip"
+reason = "Japanese input (fcitx5 mozc engine). Not shipped: no CJK typing on this desktop. Upstream carries it in the base list and migrations/1791367434.sh adds it by name; this entry keeps that add a clean no-op."
+
+[fcitx5-hangul]
+source = "skip"
+reason = "Korean input (fcitx5 hangul engine). Not shipped; see [fcitx5-mozc]."
+
+[fcitx5-chewing]
+source = "skip"
+reason = "Chinese input (fcitx5 chewing engine, zhuyin). Not shipped; see [fcitx5-mozc]."
+
+[fcitx5-chinese-addons]
+source = "skip"
+reason = "Chinese input (fcitx5 pinyin and table engines). Not shipped; see [fcitx5-mozc]."
+
+[fcitx5-table-extra]
+source = "skip"
+reason = "Extra fcitx5 table engines (cangjie5 and friends). Not shipped; see [fcitx5-mozc]."

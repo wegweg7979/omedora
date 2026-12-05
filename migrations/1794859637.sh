@@ -2,7 +2,7 @@ echo "Take the T2 Mac packages from the Omarchy repository"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Omarchy builds linux-t2 and the T2 support packages in its own repository
 # now, so the extra repository T2 installs used to add is no longer needed.

@@ -2,7 +2,7 @@ echo "Install the FaceTime HD camera driver on Intel Macs that have one"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Fresh installs get this from install/hardware/apple/fix-facetimehd.sh. Existing
 # Macs only pick it up on omarchy update via this migration.

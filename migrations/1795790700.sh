@@ -2,7 +2,7 @@ echo "Protect desktop session file cache and tighten OOM pressure response"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Gate only on the newly shipped non-backup drop-ins so customized pacman
 # backup files (like /etc/systemd/oomd.conf.d/10-omarchy.conf) never trap the

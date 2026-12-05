@@ -2,7 +2,7 @@ echo "Drop the N1x rescue boot entry"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # N1x laptops booted a text-console rescue entry from a fallback UKI built with
 # every module, which cost about a minute on every kernel update and install.

@@ -2,7 +2,7 @@ echo "Offer to switch the default browser from Chromium to Google Chrome"
 
 # omedora: skipped on Fedora — Omedora's browser on Fedora is Chromium; Google Chrome has no Fedora
 # source here.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 [[ $(omarchy-cmd-default-browser) == "chromium.desktop" ]] || exit 0
 

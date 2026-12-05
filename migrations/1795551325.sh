@@ -2,7 +2,7 @@ echo "Re-enable the HP ZBook Ultra G3a's internal Bluetooth USB port"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # The removed 60-omarchy-hp-zbook-ultra-g3a-usb.rules mistook the warm-reboot
 # wedged MediaTek MT7925 Bluetooth adapter on port 5 for a phantom device.

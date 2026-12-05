@@ -2,7 +2,7 @@ echo "Enable Panel Self Refresh on the ASUS Zenbook A16 (UX3607OA)"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/asus/fix-asus-zenbook-a16-boot.sh. Adds msm.psr_enabled=1
 # to the zenbook-a16 boot drop-in and rebuilds the boot image once per machine.

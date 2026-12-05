@@ -2,7 +2,7 @@ echo "Give a console keymap the XKB layout the boot splash types the disk passwo
 
 # omedora: skipped on Fedora — Fedora keeps Plymouth and GDM; Omarchy's boot splash, greetd login and
 # kmscon setup are Arch-only.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # 1795834060 skipped this on a machine whose edited omarchy_hooks.conf still set
 # Plymouth's line, then marked itself done, so merging the .pacnew later left the

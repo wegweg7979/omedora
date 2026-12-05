@@ -2,7 +2,7 @@ echo "Install the OEM firmware package on Snapdragon machines that have one"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/qualcomm/oem-firmware.sh. A machine installed without
 # Windows has no sound, battery reading or GPU acceleration until its firmware

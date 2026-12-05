@@ -1,6 +1,6 @@
 echo "Take the AI coding agents' mise shims off PATH on Fedora"
 
-[[ "$(omarchy-distro)" == "fedora" ]] || exit 0
+[[ "$(omarchy-distro)" == fedora* ]] || exit 0
 omarchy-cmd-present mise || exit 0
 
 # omedora-settings no longer declares Omarchy's AI coding agents in

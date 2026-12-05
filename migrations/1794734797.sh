@@ -2,7 +2,7 @@ echo "Start the Snapdragon CPU floor at boot, out of its ordering cycle with pow
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # The floor service was wanted by multi-user.target while ordered after
 # power-profiles-daemon, which orders itself after multi-user.target. systemd

@@ -2,7 +2,7 @@ echo "Embed the machine's own device tree in a Snapdragon boot image"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/qualcomm/dtb-uki.sh. The boot image carried every
 # Snapdragon device tree for systemd-stub to choose from by SMBIOS data; it now

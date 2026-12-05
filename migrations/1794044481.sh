@@ -2,7 +2,7 @@ echo "Bring up the Anduril BlueChip's speakers and microphones with its own UCM 
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # alsa-ucm-conf has no profile for the BlueChip, so PipeWire offered only a
 # dummy output. The machine profile now ships in omarchy-settings, and PipeWire

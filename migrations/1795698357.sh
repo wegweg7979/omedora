@@ -2,7 +2,7 @@ echo "Install the Anduril BlueChip camera support package"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # anduril-bluechip-support relays the OV08X40 front camera from libcamera to a
 # regular V4L2/PipeWire webcam (/dev/video50) at 1080p, ships sensor black-level

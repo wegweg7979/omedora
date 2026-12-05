@@ -90,6 +90,23 @@ through mise (user decision), so only the desktop AI pieces went.
 unconditionally. Full shell suite vs a baseline worktree of phase 3: 30 failing
 files before, 30 after, same set — the residue is 4.6-versus-port debt for phase 7.
 
+### Phase 7 — tests (done)
+`test/all` and `base-test.sh` now pin `OMARCHY_DISTRO=arch`, which is what
+upstream's ubuntu-latest CI exercises; 18 of the 30 failures were Arch-path
+tests that were silently taking the fedora-ostree arm here. Of the rest: the
+carried `omarchy-system-{logout,reboot,shutdown}` were **deleted** (they
+hijacked `omarchy logout` away from 4.6's `omarchy-system logout --execute` —
+and, during this port, they logged the user out of his own session), plus small
+test updates for the fork's inline skill descriptions, the pruned hardware
+leaves, Arch-only pacman tooling, 4.6's screensaver contract, and the i18n
+catalogs (35 orphan menu ids, 12 dead cli keys, "Omedora" label).
+
+Result: **30 failing files → 5**, and those 5 are upstream 4.6's own broken
+tests, reproduced on a pristine `upstream/omedora-4` worktree: lock-poster,
+menu-search (ranking order), tailscale-receive (notify args),
+update-apple-graphics (asserts `pacman`, the script calls omarchy-update-pacman),
+update-stay-awake-security (wants a user namespace this host refuses).
+
 ### Phase 5 — packaging
 Start from upstream's 73 specs, re-apply our two tidy-ups and `omarchy-speedtest`,
 then add `omarchy-themes-hurunagus` (82 stills, 92.8 MB, noarch, installs to

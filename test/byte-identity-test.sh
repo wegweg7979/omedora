@@ -200,7 +200,22 @@ ALLOW["default/omarchy/omarchy-menu.jsonc"]='  "setup.default.browser.chrome": {
   "install.gaming.xbox-controllers": {"icon":"󰂯","label":"Xbox Controllers","disabled":"{ omarchy-pkg-present xpadneo || omarchy-pkg-present xpadneo-dkms; } && omarchy-apply-bluetooth-privacy --check","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-xbox-controllers"},
   "install.gaming.battlenet": {"icon":"","label":"Battle.net","when":"omarchy-hw-x86","disabled":"[[ -d $HOME/Games/battlenet ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-battlenet"},
   "install.development.php.symfony": {"icon":"","label":"Symfony","disabled":"omarchy-pkg-present symfony-cli","action":"omarchy-launch-floating-terminal-with-presentation '"'"'omarchy-install-dev-env symfony'"'"'"},
-  "update.omarchy": {"icon":"","iconFont":"omarchy","label":"Omarchy","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},'
+  "update.omarchy": {"icon":"","iconFont":"omarchy","label":"Omarchy","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
+  "setup.default.browser.ladybird": {"icon":"","iconFont":"omarchy","label":"Ladybird","checked":"[[ \"$(omarchy-default-browser)\" == \"ladybird\" ]]","action":"omarchy-default-browser ladybird"},
+  "setup.default.dictation.hex": {"icon":"","label":"Hex","checked":"[[ \"$(omarchy-default-dictation)\" == \"hex\" ]]","action":"omarchy-default-dictation hex"},
+  "setup.default.editor.plain": {"icon":"","label":"Plain","checked":"[[ \"$(omarchy-default-editor)\" == \"plain\" ]]","action":"omarchy-default-editor plain"},
+  "setup.security.secure-boot": {"icon":"󰒃","label":"Secure Boot","when":"omarchy-pkg-present omarchy-boot-secure && { [[ $(omarchy-boot-backend) == \"systemd-boot\" ]] || omarchy-boot-switch --available; }","action":"omarchy-launch-floating-terminal-with-presentation omarchy-setup-security-secure-boot"},
+  "install.style.font.maple": {"icon":"","label":"Maple Mono CN","disabled":"omarchy-pkg-present maplemono-nf-cn-basic || omarchy-pkg-present maplemono-nf-cn","action":"omarchy-install-font '"'"'Maple Mono CN'"'"' maplemono-nf-cn-basic '"'"'Maple Mono NF CN'"'"'"},
+  "install.browser.ladybird": {"icon":"","iconFont":"omarchy","label":"Ladybird","disabled":"omarchy-pkg-present ladybird-bin","action":"omarchy-launch-floating-terminal-with-presentation '"'"'omarchy-install-browser ladybird'"'"'"},
+  "install.service.dingtalk": {"icon":"󰍡","label":"DingTalk","when":"omarchy-hw-x86 && omarchy-region-cn","disabled":"omarchy-pkg-present dingtalk-bin","action":"omarchy-install-and-launch DingTalk dingtalk-bin dingtalk"},
+  "install.service.wechat": {"icon":"󰘑","label":"WeChat","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present wechat-bin","action":"omarchy-install-and-launch WeChat wechat-bin wechat"},
+  "install.ai.desktop.antigravity": {"icon":"","iconFont":"omarchy","label":"Antigravity Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present antigravity","action":"omarchy-install-and-launch '"'"'Antigravity Desktop'"'"' antigravity antigravity"},
+  "install.cli.basecamp": {"icon":"","iconFont":"omarchy","label":"Basecamp","disabled":"omarchy-pkg-present basecamp-cli","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-cli-basecamp"},
+  "install.cli.cloudflare": {"icon":"󰅟","label":"Cloudflare","disabled":"omarchy-pkg-present cloudflare-cli","action":"omarchy-launch-floating-terminal-with-presentation omarchy-pkg-add-curated cloudflare-cli"},
+  "install.cli.hey": {"icon":"","iconFont":"omarchy","label":"HEY","disabled":"omarchy-pkg-present hey-cli","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-cli-hey"},
+  "install.cli.hunk": {"icon":"","label":"Hunk","disabled":"omarchy-pkg-present hunk","action":"omarchy-launch-floating-terminal-with-presentation omarchy-pkg-add-curated hunk"},
+  "install.ai.desktop.opencode": {"icon":"","iconFont":"omarchy","label":"OpenCode Desktop","disabled":"omarchy-pkg-present opencode-desktop","action":"omarchy-install-and-launch '"'"'OpenCode Desktop'"'"' opencode-desktop ai.opencode.desktop"},
+  "install.gaming.epic": {"icon":"","iconFont":"omarchy","label":"Epic Games","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present epic-games-launcher-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-epic"},'
 # --- the audit ---------------------------------------------------------------
 # Modified upstream files = files that differ from the pin AND exist on the pin
 # (so omedora-ADDED files like bin/omedora-* are out of scope — they have no

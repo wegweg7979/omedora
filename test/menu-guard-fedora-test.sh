@@ -85,7 +85,7 @@ run_batch() {
   OMARCHY_DISTRO="$distro" PATH="$STUBS:$ROOT/bin:$PATH" bash -c "$script" | sort
 }
 
-ROWS=(remove.dictation remove.dictation.voxtype remove.dictation.superwhisper install.ai.openclaw remove.ai.openclaw install.ai.grok-bot remove.ai.grok-bot install.service.slack)
+ROWS=(remove.dictation remove.dictation.voxtype remove.dictation.superwhisper install.ai.desktop.openclaw remove.ai.desktop.openclaw install.ai.desktop.grok-bot remove.ai.desktop.grok-bot install.service.slack)
 script=$(guard_script "${ROWS[@]}")
 
 # --- Fedora: every RPM and Flatpak reports installed ------------------------
@@ -94,15 +94,15 @@ answers=$(MOCK_RPM_INSTALLED="*" MOCK_FLATPAK_INSTALLED="com.slack.Slack" run_ba
 
 assert_output_contains "Fedora: Remove > Dictation shows with voxtype installed" "$answers" "remove.dictation:w:1"
 assert_output_contains "Fedora: Remove > Dictation > Voxtype shows (voxtype-bin → voxtype RPM)" "$answers" "remove.dictation.voxtype:w:1"
-assert_output_contains "Fedora: Install > AI > OpenClaw is disabled once the openclaw RPM is installed" "$answers" "install.ai.openclaw:d:1"
-assert_output_contains "Fedora: Remove > AI > OpenClaw shows once the openclaw RPM is installed" "$answers" "remove.ai.openclaw:w:1"
+assert_output_contains "Fedora: Install > AI > OpenClaw is disabled once the openclaw RPM is installed" "$answers" "install.ai.desktop.openclaw:d:1"
+assert_output_contains "Fedora: Remove > AI > OpenClaw shows once the openclaw RPM is installed" "$answers" "remove.ai.desktop.openclaw:w:1"
 assert_output_contains "Fedora: a Flathub-mapped app reads as installed (slack-desktop → com.slack.Slack)" "$answers" "install.service.slack:d:1"
 
 # A skip-mapped package has nothing installed on Fedora, so its Remove row must
 # not show even when every RPM query answers yes.
 assert_output_contains "Fedora: skip-mapped superwhisper-bin never shows Remove > Dictation > Superwhisper" "$answers" "remove.dictation.superwhisper:w:0"
-assert_output_contains "Fedora: skip-mapped grok-bot never shows Remove > AI > Grok Bot" "$answers" "remove.ai.grok-bot:w:0"
-assert_output_contains "Fedora: skip-mapped grok-bot never reads as installed" "$answers" "install.ai.grok-bot:d:0"
+assert_output_contains "Fedora: skip-mapped grok-bot never shows Remove > AI > Grok Bot" "$answers" "remove.ai.desktop.grok-bot:w:0"
+assert_output_contains "Fedora: skip-mapped grok-bot never reads as installed" "$answers" "install.ai.desktop.grok-bot:d:0"
 
 grep -q '^rpm -q --qf' "$MOCK_LOG" || fail "Fedora: the guard batch asks rpm once, batched"
 (( $(grep -c '^rpm ' "$MOCK_LOG") == 1 )) || { cat "$MOCK_LOG" >&2; fail "Fedora: the guard batch makes exactly one rpm query"; }
@@ -114,7 +114,7 @@ pass "Fedora: one flatpak listing answers every Flathub-mapped guard"
 
 answers=$(MOCK_RPM_INSTALLED="" MOCK_FLATPAK_INSTALLED="" run_batch fedora "$script")
 assert_output_contains "Fedora: Remove > Dictation > Voxtype hides without voxtype" "$answers" "remove.dictation.voxtype:w:0"
-assert_output_contains "Fedora: Install > AI > OpenClaw stays enabled without openclaw" "$answers" "install.ai.openclaw:d:0"
+assert_output_contains "Fedora: Install > AI > OpenClaw stays enabled without openclaw" "$answers" "install.ai.desktop.openclaw:d:0"
 
 # --- Fedora: the shadows agree with the real helpers ------------------------
 # A name no guard spelled out (built at run time) goes to the real helper.
@@ -136,7 +136,7 @@ assert_equals "Fedora: literal, run-time and missing guards agree with the real 
 
 answers=$(PACMAN_INSTALLED="voxtype-bin openclaw" MOCK_RPM_INSTALLED="*" run_batch arch "$script")
 assert_output_contains "Arch: Remove > Dictation > Voxtype shows from pacman" "$answers" "remove.dictation.voxtype:w:1"
-assert_output_contains "Arch: Install > AI > OpenClaw is disabled from pacman" "$answers" "install.ai.openclaw:d:1"
+assert_output_contains "Arch: Install > AI > OpenClaw is disabled from pacman" "$answers" "install.ai.desktop.openclaw:d:1"
 assert_output_contains "Arch: superwhisper-bin absent from pacman hides its Remove row" "$answers" "remove.dictation.superwhisper:w:0"
 grep -q '^pacman -Qq' "$PACMAN_LOG" || fail "Arch: the guard batch reads pacman"
 pass "Arch: the guard batch reads its package set from pacman"

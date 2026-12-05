@@ -24,6 +24,9 @@
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# Upstream strings come from omarchy-i18n, which reads the catalogs under
+# $OMARCHY_PATH; without it the scripts print the bare keys.
+export OMARCHY_PATH="$ROOT"
 . "$ROOT/test/helpers.sh"
 
 SCRATCH="$(mktemp -d)"

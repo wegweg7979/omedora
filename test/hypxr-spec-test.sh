@@ -137,7 +137,7 @@ grep -qF 'a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002  ggml
   || fail "voice model source retains its verified LFS checksum"
 
 order=$(sed -n '/^SPECS=(/,/^)/p' "$COPR/build-repo.sh" | sed 's/#.*//' | tr '\n' ' ')
-[[ $order == *"hyprland.spec"*"omarchy-hyprland-titlebars.spec"*"hypxrhud.spec hypxrcompose.spec"*"hypxrvoice.spec"*"wivrn-hypxr.spec"*"hypxrland.spec hypxrland-stack.spec"*"omarchy-hyprland-titlebars-hypxr.spec"*"hypxrland-omedora.spec"* ]] \
+[[ $order == *"hyprland.spec"*"omarchy-hyprland-titlebars.spec"*"hypxrhud.spec hypxrcompose.spec"*"hypxrvoice.spec"*"wivrn-hypxr.spec"*"hypxrland.spec hypxrland-stack.spec"*"omarchy-hyprland-titlebars-hypxr.spec hyprshare.spec"*"hypxrland-omedora.spec"* ]] \
   && pass "canonical build order contains the complete XR wave" \
   || fail "canonical build order contains the complete XR wave"
 

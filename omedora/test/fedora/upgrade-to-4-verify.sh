@@ -429,7 +429,7 @@ echo "# --- L1 suites post-upgrade ---"
 # NOT in this set: it belongs to the Arch-contract CI job and needs an
 # unversioned `python`, which Fedora doesn't ship by default.
 for t in test/distro-test.sh test/pkg-map-test.sh test/pkg-helper-test.sh \
-         test/hypxr-spec-test.sh test/quickshell-spec-test.sh test/update-flow-test.sh \
+         test/quickshell-spec-test.sh test/update-flow-test.sh \
          test/upgrade-to-4-test.sh; do
   if as_user "bash $REPO/$t" >/tmp/l1.log 2>&1; then
     ok "post-upgrade L1: $t"

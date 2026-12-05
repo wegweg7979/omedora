@@ -1,17 +1,13 @@
 # omedora: Fedora runs the portable subset only (all-fedora.sh); the Arch list
 # below is byte-identical to upstream. See omedora/architecture.md
 # §"Omarchy 4 setup-system gating map" for the per-file decisions.
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == fedora* ]]; then
   source "$OMARCHY_INSTALL/hardware/all-fedora.sh"
   return 0 2>/dev/null || exit 0
 fi
 
-run_logged "$OMARCHY_INSTALL/hardware/asus-rog.sh"
-run_logged "$OMARCHY_INSTALL/hardware/framework16.sh"
 run_logged "$OMARCHY_INSTALL/hardware/razer.sh"
 run_logged "$OMARCHY_INSTALL/hardware/xbox-controllers.sh"
-run_logged "$OMARCHY_INSTALL/hardware/dell-xps-touchpad-haptics.sh"
-run_logged "$OMARCHY_INSTALL/hardware/surface.sh"
 run_logged "$OMARCHY_INSTALL/hardware/gb10/sleep.sh"
 run_logged "$OMARCHY_INSTALL/hardware/gb10/cpuidle.sh"
 run_logged "$OMARCHY_INSTALL/hardware/gb10/memory-watermark.sh"
@@ -28,7 +24,6 @@ run_logged "$OMARCHY_INSTALL/hardware/bluetooth-privacy.sh"
 run_logged "$OMARCHY_INSTALL/hardware/bluetooth.sh"
 run_logged "$OMARCHY_INSTALL/hardware/fix-mt7925-bluetooth.sh"
 run_logged "$OMARCHY_INSTALL/hardware/n1x.sh"
-run_logged "$OMARCHY_INSTALL/hardware/nvidia.sh"
 run_logged "$OMARCHY_INSTALL/hardware/vulkan.sh"
 run_logged "$OMARCHY_INSTALL/hardware/amd/rocm.sh"
 
@@ -36,17 +31,12 @@ run_logged "$OMARCHY_INSTALL/hardware/intel/video-acceleration.sh"
 run_logged "$OMARCHY_INSTALL/hardware/intel/lpmd.sh"
 run_logged "$OMARCHY_INSTALL/hardware/intel/thermald.sh"
 run_logged "$OMARCHY_INSTALL/hardware/intel/ipu7-camera.sh"
-run_logged "$OMARCHY_INSTALL/hardware/intel/fred.sh"
 run_logged "$OMARCHY_INSTALL/hardware/intel/fix-wifi7-eht.sh"
 run_logged "$OMARCHY_INSTALL/hardware/intel/fix-ax211-wifi-powersave.sh"
 run_logged "$OMARCHY_INSTALL/hardware/intel/sof-firmware.sh"
 
 run_logged "$OMARCHY_INSTALL/hardware/fix-elgato-camlink-4k.sh"
 
-run_logged "$OMARCHY_INSTALL/hardware/asus/fix-asus-ptl-display-backlight.sh"
-run_logged "$OMARCHY_INSTALL/hardware/asus/fix-asus-ptl-b9406-display.sh"
-run_logged "$OMARCHY_INSTALL/hardware/asus/fix-asus-ptl-b9406-touchpad.sh"
-run_logged "$OMARCHY_INSTALL/hardware/asus/fix-z13-touchpad.sh"
 run_logged "$OMARCHY_INSTALL/hardware/asus/fix-asus-proart-p14-speakers.sh"
 run_logged "$OMARCHY_INSTALL/hardware/asus/fix-asus-zenbook-a16-speakers.sh"
 run_logged "$OMARCHY_INSTALL/hardware/asus/fix-asus-zenbook-14-ux3480qa-audio.sh"
@@ -68,12 +58,7 @@ run_logged "$OMARCHY_INSTALL/hardware/hp/fix-hp-zbook-ultra-g3a-display.sh"
 run_logged "$OMARCHY_INSTALL/hardware/lenovo/fix-lenovo-ideacentre-mini-boot.sh"
 run_logged "$OMARCHY_INSTALL/hardware/fix-n1x-gpu-memory.sh"
 
-run_logged "$OMARCHY_INSTALL/hardware/framework/qmk-hid.sh"
 
-run_logged "$OMARCHY_INSTALL/hardware/apple/fix-spi-keyboard.sh"
-run_logged "$OMARCHY_INSTALL/hardware/apple/fix-suspend-nvme.sh"
-run_logged "$OMARCHY_INSTALL/hardware/apple/fix-t2.sh"
-run_logged "$OMARCHY_INSTALL/hardware/apple/fix-brcmfmac-supplicant.sh"
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-facetimehd.sh"
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-mbp16-1-gpu-order.sh"
 
@@ -98,7 +83,6 @@ run_logged "$OMARCHY_INSTALL/hardware/qualcomm/reboot-watchdog.sh"
 run_logged "$OMARCHY_INSTALL/hardware/qualcomm/hibernation.sh"
 run_logged "$OMARCHY_INSTALL/hardware/qualcomm/powerprofiles-floor.sh"
 
-run_logged "$OMARCHY_INSTALL/hardware/lenovo/fix-yoga-pro7-bass-speakers.sh"
 run_logged "$OMARCHY_INSTALL/hardware/lenovo/yoga-slim7x.sh"
 run_logged "$OMARCHY_INSTALL/hardware/lenovo/thinkpad-t14s-camera.sh"
 run_logged "$OMARCHY_INSTALL/hardware/lenovo/ideapad-slim-5x.sh"
@@ -109,7 +93,6 @@ run_logged "$OMARCHY_INSTALL/hardware/microsoft/surface-laptop8.sh"
 run_logged "$OMARCHY_INSTALL/hardware/samsung/galaxy-book4-edge-14.sh"
 
 run_logged "$OMARCHY_INSTALL/hardware/fix-bcm43xx.sh"
-run_logged "$OMARCHY_INSTALL/hardware/fix-surface-keyboard.sh"
 run_logged "$OMARCHY_INSTALL/hardware/fix-yt6801-ethernet-adapter.sh"
 run_logged "$OMARCHY_INSTALL/hardware/speaker-tuning.sh"
 

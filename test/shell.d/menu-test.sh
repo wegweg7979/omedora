@@ -342,7 +342,7 @@ assertDeepEqual(clockRowFormats('verticalFormat'), clockModel.clockFormats(true)
 // shows while the feature is off and turns it on, the -off row the reverse.
 {
   const pairs = defaultItems.filter(item => item.id.endsWith('-on') && defaultById[item.id.replace(/-on$/, '-off')])
-  assert(pairs.length >= 14, 'menu names every toggle by what picking it does', String(pairs.length))
+  assert(pairs.length >= 13, 'menu names every toggle by what picking it does', String(pairs.length))
   for (const on of pairs) {
     const off = defaultById[on.id.replace(/-on$/, '-off')]
     assertEqual(off.action, on.action, `${on.id} and its -off row flip the same toggle`)

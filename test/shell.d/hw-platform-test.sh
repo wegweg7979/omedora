@@ -325,21 +325,3 @@ PATH="$ROOT/bin:$PATH" OMARCHY_PCI_DEVICES_PATH="$sof_dsp" "$ROOT/bin/omarchy-hw
   fail "omarchy-hw-intel-sof rejects non-Intel audio (0x040380)"
 pass "omarchy-hw-intel-sof matches Intel SOF DSP classes and skips legacy HDA"
 
-# omarchy-hw-dell-xps-haptic-touchpad matches both x86 (VEN_06CB:00) and
-# NVIDIA N1x (DELL06CB:00) Synaptics haptic touchpads on Dell XPS laptops.
-xps_bin="$test_tmp/xps-bin"
-non_xps_bin="$test_tmp/non-xps-bin"
-mkdir -p "$xps_bin" "$non_xps_bin" "$test_tmp/i2c-ven/i2c-VEN_06CB:00" "$test_tmp/i2c-dell/i2c-DELL06CB:00" "$test_tmp/i2c-empty"
-printf '#!/bin/bash\n[[ ${1:-} == "XPS" ]]\n' >"$xps_bin/omarchy-hw-match"
-printf '#!/bin/bash\nexit 1\n' >"$non_xps_bin/omarchy-hw-match"
-chmod +x "$xps_bin/omarchy-hw-match" "$non_xps_bin/omarchy-hw-match"
-
-PATH="$xps_bin:$ROOT/bin:$PATH" OMARCHY_I2C_DEVICES_PATH="$test_tmp/i2c-ven" "$ROOT/bin/omarchy-hw-dell-xps-haptic-touchpad" ||
-  fail "omarchy-hw-dell-xps-haptic-touchpad matches i2c-VEN_06CB:00 on XPS"
-PATH="$xps_bin:$ROOT/bin:$PATH" OMARCHY_I2C_DEVICES_PATH="$test_tmp/i2c-dell" "$ROOT/bin/omarchy-hw-dell-xps-haptic-touchpad" ||
-  fail "omarchy-hw-dell-xps-haptic-touchpad matches i2c-DELL06CB:00 on XPS"
-! PATH="$xps_bin:$ROOT/bin:$PATH" OMARCHY_I2C_DEVICES_PATH="$test_tmp/i2c-empty" "$ROOT/bin/omarchy-hw-dell-xps-haptic-touchpad" ||
-  fail "omarchy-hw-dell-xps-haptic-touchpad rejects XPS without a Synaptics haptic touchpad"
-! PATH="$non_xps_bin:$ROOT/bin:$PATH" OMARCHY_I2C_DEVICES_PATH="$test_tmp/i2c-dell" "$ROOT/bin/omarchy-hw-dell-xps-haptic-touchpad" ||
-  fail "omarchy-hw-dell-xps-haptic-touchpad rejects non-XPS machines"
-pass "omarchy-hw-dell-xps-haptic-touchpad matches x86 and N1x Dell XPS haptic touchpads"

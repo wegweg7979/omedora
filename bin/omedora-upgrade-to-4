@@ -1448,7 +1448,6 @@ PY
   }
   enable_user_unit bt-agent.service
   enable_user_unit omarchy-sleep-lock.service
-  enable_user_unit omarchy-recover-internal-monitor.service
   if user_bus_present; then
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     systemctl --user reset-failed omarchy-sleep-lock.service >/dev/null 2>&1 || true

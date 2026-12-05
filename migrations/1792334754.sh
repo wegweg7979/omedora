@@ -14,6 +14,11 @@ fi
 # OpenClaw from Omarchy, which sets it up once the way is clear. A setup that
 # failed, the npm registry out of reach for one, stays pending as before.
 status=0
+# omedora: the OpenClaw CLI installer is not shipped on the immutable image
+# (the OpenClaw rows are pruned), so the move it performs cannot be made here.
+# Guarded rather than baked: a host with the seed package would otherwise sit
+# pending on a command that will never exist.
+command -v omarchy-install-openclaw-cli >/dev/null 2>&1 || exit 0
 omarchy-install-openclaw-cli --now || status=$?
 if ((status == 79)); then
   echo "Leaving OpenClaw as it is; launching it from Omarchy finishes the move once the OpenClaw above is out of the way."

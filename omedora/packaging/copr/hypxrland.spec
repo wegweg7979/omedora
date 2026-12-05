@@ -141,13 +141,6 @@ Requires:       hypxrland-legacy-config >= 3.8.4^20260812.1.gitc83a2dd6c-1
 Requires:       uwsm >= 0.26.5
 Requires:       vulkan-loader%{?_isa}
 
-# hyprshare 0^20261112.gitcd9340695 is a plugin built for the 0.56.2 compositor
-# (it pins hypxrland = that exact build) and does not build against 0.57. Retire
-# it on upgrade so dnf does not hold hypxrland back. Versioned: a hyprshare
-# ported to 0.57 has a newer snapshot and installs again. When it returns, drop
-# this line and add hyprshare.spec back to build-repo.sh's HypXR plugin wave.
-Obsoletes:      hyprshare < 0^20261112.gitcd9340695-4
-
 %description
 HypXRland extends Hyprland 0.57.2 with spatial OpenXR monitors, headset input,
 anchoring and XR session control. This package installs the compositor under a
@@ -290,8 +283,6 @@ XDG_RUNTIME_DIR="$runtime_dir" %{__cmake_builddir}/Hyprland --version |
   hyprgraphics 0.7.0, hyprcursor 0.1.14, hyprutils 0.14.4 and the now
   external hyprland-protocols >= 0.8.0; new BuildRequires libcanberra.
 - Ship example/openxr.lua (0.57 replaced example/openxr.conf).
-- Obsolete hyprshare builds for the 0.56.2 compositor; hyprshare returns once
-  it is ported to 0.57.
 
 * Thu Nov 19 2026 omedora <noreply@omedora> - 0.56.2^20261119.1.git0af4a4fa2-1
 - Refresh to 0af4a4fa2: the stereo crop also reaches a subsurface that

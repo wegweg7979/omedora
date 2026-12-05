@@ -17,17 +17,17 @@
 # tarball hypxrland.spec builds, with no Libs, so the plugin links no Lua of its
 # own and binds to the compositor's.
 
-%global hypxrland_evr 0.56.2^20261119.1.git0af4a4fa2-1%{?dist}
-%global commit cd93406952ff18656b64da41707667326be789c9
+%global hypxrland_evr 0.57.2^20261204.1.gitbd3fbb5d8-1%{?dist}
+%global commit acfd6deb881f862422f12883650b00d9a7154e6f
 %global shortcommit %(c=%{commit}; echo ${c:0:9})
-%global snapshot 20261112
+%global snapshot 20261205
 %global lua_version 5.5.0
 # The Makefile builds with -fno-lto; keep rpm's LTO flags out as well.
 %global _lto_cflags %{nil}
 
 Name:           hyprshare
 Version:        0^%{snapshot}.git%{shortcommit}
-Release:        3%{?dist}
+Release:        1%{?dist}
 Summary:        Switch what a screenshare shows without restarting it, for HypXRland
 
 License:        BSD-3-Clause
@@ -43,13 +43,13 @@ BuildRequires:  make
 BuildRequires:  binutils
 # Hyprland's render headers include glslang's C interface.
 BuildRequires:  glslang-devel
-BuildRequires:  pkgconfig(aquamarine) >= 0.15.1
+BuildRequires:  pkgconfig(aquamarine) >= 0.16.0
 BuildRequires:  pkgconfig(cairo)
 BuildRequires:  pkgconfig(egl)
-BuildRequires:  pkgconfig(hyprcursor) >= 0.1.13
-BuildRequires:  pkgconfig(hyprgraphics) >= 0.5.1
+BuildRequires:  pkgconfig(hyprcursor) >= 0.1.14
+BuildRequires:  pkgconfig(hyprgraphics) >= 0.7.0
 BuildRequires:  pkgconfig(hyprlang) >= 0.6.8
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.0
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(libinput)
 BuildRequires:  pkgconfig(libudev)
@@ -83,10 +83,11 @@ Version: %{lua_version}
 Cflags: -I$PWD/lua/include
 Libs:
 PC
-# The Makefile hardcodes the compositor's HYPRLAND_VERSION define; it must
-# match the headers, or a new HypXRland release needs a new hyprshare.
+# The Makefile derives the compositor's HYPRLAND_VERSION define from the
+# hyprland.pc in HYPRLAND_PC_DIR; it must be hypxrland-devel's version.
 version=$(PKG_CONFIG_PATH=%{_prefix}/lib/hypxrland/pkgconfig pkg-config --modversion hyprland)
-grep -Fq "'-DHYPRLAND_VERSION=\"$version\"'" Makefile
+test -n "$version"
+test "$(make -s print-hyprland-version HYPRLAND_PC_DIR=%{_prefix}/lib/hypxrland/pkgconfig)" = "$version"
 
 %build
 export PKG_CONFIG_PATH=$PWD/lua/pkgconfig:%{_prefix}/lib/hypxrland/pkgconfig
@@ -143,6 +144,14 @@ fi
 %{_prefix}/lib/hypxrland/plugins/%{name}/%{name}.so
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0^20261205.gitacfd6deb8-1
+- Update to acfd6de (branch hyprland-0.57), the port to Hyprland 0.57, for
+  HypXRland 0.57.2^20261204.1.gitbd3fbb5d8-1 (aquamarine 0.16.0, hyprgraphics
+  0.7.0, hyprcursor 0.1.14, hyprutils 0.14.4).
+- The Makefile now takes HYPRLAND_VERSION from hyprland.pc; %%prep checks its
+  print-hyprland-version target against hypxrland-devel instead of grepping
+  a hard-coded define.
+
 * Thu Nov 19 2026 omedora <noreply@omedora> - 0^20261112.gitcd9340695-3
 - Rebuild for HypXRland 0.56.2^20261119.1.git0af4a4fa2-1.
 

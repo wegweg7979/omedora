@@ -151,6 +151,14 @@ SPECS=(
   # (Obsoletes/Provides) but the latter stays above for existing installs.
   omedora-settings.spec
   omedora.spec
+  # The fork's own theme stills, split out of the runtime RPM the way 4.6 split
+  # the stock ones (omarchy-themes-backgrounds). Data only, 13 files: the ones
+  # the upstream package does not carry.
+  omarchy-themes-hurunagus.spec
+  # Omarchy's network speed-test client (Go, stdlib-only, shipped as a prebuilt
+  # release binary so the mock builds offline). Powers `omarchy network
+  # speedtest` and the speed-test panel.
+  omarchy-speedtest.spec
 )
 
 # --- Incremental build selection -------------------------------------------

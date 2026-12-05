@@ -136,6 +136,11 @@ cp -a migrations %{buildroot}%{_datadir}/omarchy/migrations
 # omarchy-migrate-system globs it — make sure it exists either way.
 install -d %{buildroot}%{_datadir}/omarchy/migrations/system
 cp -a themes %{buildroot}%{_datadir}/omarchy/themes
+# Theme stills are their own data-only package (omarchy-themes-hurunagus):
+# 4.6 moved Omarchy's stock stills into omarchy-themes-backgrounds, and the
+# fork's extras follow the same split so pictures never ride in a runtime RPM
+# that every installed system re-downloads on each payload rebuild.
+find %{buildroot}%{_datadir}/omarchy/themes -depth -type d -name backgrounds -exec rm -rf {} +
 cp -a shell %{buildroot}%{_datadir}/omarchy/shell
 # Omarchy base version + omedora's own SemVer (read by omedora-release and
 # omarchy-update-available).

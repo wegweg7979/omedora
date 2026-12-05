@@ -892,8 +892,9 @@ source = "skip"
 reason = "Omarchy's UEFI Secure Boot signing for its own boot images (Limine/UKI). Fedora boots shim-signed kernels; Setup > Security > Secure Boot is Arch-only."
 
 [omarchy-screensaver]
-source = "skip"
-reason = "TODO(copr): Omarchy's native screensaver app; needs a COPR spec. Until then omarchy-launch-screensaver has nothing to run on Fedora."
+source = "dnf"
+names = ["omarchy-screensaver"]
+reason = "Omarchy 4.6's native Wayland screensaver (Rust, github.com/omacom/omarchy-screensaver). Not in Fedora; built from source by omedora/packaging/copr/omarchy-screensaver.spec (vendored offline cargo, like tensaku) at /usr/lib/omarchy-screensaver/, the path omarchy-launch-screensaver execs."
 
 [omarchy-themes-intros]
 source = "skip"

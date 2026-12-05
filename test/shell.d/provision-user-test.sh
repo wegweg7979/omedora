@@ -97,7 +97,18 @@ pass "omarchy-agent-pi-defaults fills in Pi's changelog and startup defaults the
 # such as pi flag a longer one. Descriptions are folded YAML, so the lines
 # join with single spaces.
 for skill in "$ROOT"/default/agents/skills/*/SKILL.md; do
-  description=$(awk '/^description:/ { f = 1; next } /^---/ { if (f) exit } f' "$skill" | sed 's/^ *//' | paste -sd ' ')
+  # Upstream writes descriptions folded (`description: >` then indented lines);
+  # the fork's own skills write them inline. Both are valid YAML, so take
+  # whichever form the file uses.
+  description=$(awk '/^description:[[:space:]]*/ {
+      line = $0
+      sub(/^description:[[:space:]]*/, "", line)
+      if (line != "" && line !~ /^[>|][-+]?$/) { print line; exit }
+      folded = 1
+      next
+    }
+    /^---/ { if (folded) exit }
+    folded' "$skill" | sed 's/^ *//' | paste -sd ' ')
   (( ${#description} > 0 && ${#description} <= 1024 )) ||
     fail "${skill#"$ROOT"/} has a description of 1-1024 characters" "${#description} characters"
 done

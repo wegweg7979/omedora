@@ -4,7 +4,13 @@ set -euo pipefail
 
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 require_command python3
-require_command pacman-conf
+# The templates and their helper are Arch-only (pacman, pacman.conf). This
+# fork ships no pacman, so without the tool there is nothing to test — skip
+# instead of failing on a Fedora/ostree host or in CI.
+if ! command -v pacman-conf >/dev/null; then
+  echo "skip - pacman-conf is not available on this host"
+  exit 0
+fi
 
 # Every platform's repositories are a pacman.conf and mirrorlist per channel,
 # copied into place whole on a channel change and at install finalization, as

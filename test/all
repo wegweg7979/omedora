@@ -14,6 +14,12 @@ while (( $# > 0 )); do
   shift
 done
 
+# Upstream's CI runs the unit suites on ubuntu-latest, where omarchy-distro
+# falls back to "arch" — so the suite tests the Arch bodies. Pin the token here
+# too, so a local run on this Fedora-ostree host tests the same thing; tests
+# that want the Fedora path export OMARCHY_DISTRO themselves.
+export OMARCHY_DISTRO="${OMARCHY_DISTRO:-arch}"
+
 suites=()
 if (( run_cli )); then
   suites+=("test/cli")

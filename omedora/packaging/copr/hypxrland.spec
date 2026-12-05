@@ -1,6 +1,6 @@
 # hypxrland.spec — the HypXRland OpenXR compositor (omedora).
 #
-# HypXRland is a rolling fork layered directly on Hyprland 0.56.2. It is
+# HypXRland is a rolling fork layered directly on Hyprland 0.57.2. It is
 # intentionally packaged in parallel with, rather than as a replacement for,
 # Omedora's stable Hyprland:
 #
@@ -13,7 +13,7 @@
 # We manually install only those files. In particular this package does NOT own
 # /usr/bin/{Hyprland,hyprctl,start-hyprland,hyprpm}, any portal configuration,
 # headers, pkg-config metadata, shared assets, or a wayland-session desktop
-# entry. Stable hyprland-no-session supplies those shared 0.56.x surfaces and
+# entry. Stable hyprland-no-session supplies those shared 0.57.x surfaces and
 # remains an independently launchable fallback. hypxrland-devel's headers live
 # under /usr/lib/hypxrland, the same layout as the Arch hypxrland-headers
 # package, so they never shadow hyprland-devel's /usr/include/hyprland.
@@ -23,11 +23,11 @@
 # udis86 has no suitable Fedora package, so its exact HypXRland submodule commit
 # is fetched as Source1 and restored during %%prep. Lua 5.5 is built privately,
 # matching hyprland.spec, because Fedora 44 provides Lua 5.4 while Hyprland
-# 0.56.x requires 5.5.
+# 0.57.x requires 5.5.
 
-%global base_version 0.56.2
-%global snapshot 20261119.1
-%global commit 0af4a4fa202d59ed2fc66fca94f9acfd35509a2f
+%global base_version 0.57.2
+%global snapshot 20261204.1
+%global commit bd3fbb5d8852da16937a072d340c5571766cb160
 %global shortcommit %(c=%{commit}; echo ${c:0:9})
 %global udis86_commit 5336633af70f3917760a6d441ff02d93477b0c86
 %global lua_version 5.5.0
@@ -52,7 +52,7 @@ URL:            https://github.com/AndrewGaspar/Hyprland
 Source0:        %{url}/archive/%{commit}/%{name}-%{commit}.tar.gz
 # Restore the one required submodule not supplied by an Omedora/Fedora package.
 Source1:        https://github.com/canihavesomecoffee/udis86/archive/%{udis86_commit}/udis86-%{udis86_commit}.tar.gz
-# Fedora 44 has Lua 5.4; Hyprland 0.56.x requires 5.5.
+# Fedora 44 has Lua 5.4; Hyprland 0.57.x requires 5.5.
 # The lua.org release tarball, kept in this directory because lua.org is too
 # unreliable to fetch from at build time (its sha256 is pinned in hypxrland.spec.sources).
 # The name is literal: srpm.sh stages local sources without expanding macros.
@@ -71,18 +71,18 @@ BuildRequires:  readline-devel
 BuildRequires:  glaze-static
 BuildRequires:  glslang-devel
 BuildRequires:  vulkan-headers
-BuildRequires:  pkgconfig(aquamarine) >= 0.15.1
+BuildRequires:  pkgconfig(aquamarine) >= 0.16.0
 BuildRequires:  pkgconfig(cairo)
 BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(gbm)
 BuildRequires:  pkgconfig(gio-2.0)
 BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(hwdata)
-BuildRequires:  pkgconfig(hyprcursor) >= 0.1.13
-BuildRequires:  pkgconfig(hyprgraphics) >= 0.5.1
+BuildRequires:  pkgconfig(hyprcursor) >= 0.1.14
+BuildRequires:  pkgconfig(hyprgraphics) >= 0.7.0
 BuildRequires:  pkgconfig(hyprlang) >= 0.6.8
-BuildRequires:  pkgconfig(hyprland-protocols) >= 0.7.0
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.0
+BuildRequires:  pkgconfig(hyprland-protocols) >= 0.8.0
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(hyprwire)
 BuildRequires:  pkgconfig(hyprwayland-scanner) >= 0.4.6
 BuildRequires:  cmake(hyprwayland-scanner) >= 0.4.6
@@ -95,6 +95,7 @@ BuildRequires:  pkgconfig(libseat)
 BuildRequires:  pkgconfig(libudev)
 BuildRequires:  pkgconfig(muparser)
 BuildRequires:  pkgconfig(lcms2)
+BuildRequires:  pkgconfig(libcanberra)
 BuildRequires:  pkgconfig(openxr)
 BuildRequires:  pkgconfig(pango)
 BuildRequires:  pkgconfig(pangocairo)
@@ -129,19 +130,26 @@ Provides:       bundled(udis86)
 Provides:       bundled(lua) = %{lua_version}
 Provides:       hypxrland-bin = %{version}-%{release}
 
-# HypXRland is deliberately a parallel add-on to the stable 0.56.x package.
+# HypXRland is deliberately a parallel add-on to the stable 0.57.x package.
 # The stable package supplies the watchdog, common assets and—most
 # importantly—the fallback compositor binary. HypXRland's hyprctl is installed
 # privately because its only fork delta is XR-specific command help. Reassess
-# this range and the shared-library policy when HypXRland rebases onto 0.57.
-Requires:       hyprland-no-session%{?_isa} >= 0.56.2-1
-Requires:       hyprland-no-session%{?_isa} < 0.57
+# this range and the shared-library policy when HypXRland rebases onto 0.58.
+Requires:       hyprland-no-session%{?_isa} >= 0.57.2-1
+Requires:       hyprland-no-session%{?_isa} < 0.58
 Requires:       hypxrland-legacy-config >= 3.8.4^20260812.1.gitc83a2dd6c-1
 Requires:       uwsm >= 0.26.5
 Requires:       vulkan-loader%{?_isa}
 
+# hyprshare 0^20261112.gitcd9340695 is a plugin built for the 0.56.2 compositor
+# (it pins hypxrland = that exact build) and does not build against 0.57. Retire
+# it on upgrade so dnf does not hold hypxrland back. Versioned: a hyprshare
+# ported to 0.57 has a newer snapshot and installs again. When it returns, drop
+# this line and add hyprshare.spec back to build-repo.sh's HypXR plugin wave.
+Obsoletes:      hyprshare < 0^20261112.gitcd9340695-4
+
 %description
-HypXRland extends Hyprland 0.56.2 with spatial OpenXR monitors, headset input,
+HypXRland extends Hyprland 0.57.2 with spatial OpenXR monitors, headset input,
 anchoring and XR session control. This package installs the compositor under a
 private libexec path so Omedora's stable Hyprland remains installed and usable
 as a fallback.
@@ -199,10 +207,10 @@ export PKG_CONFIG_PATH="%{_builddir}/hypxrland-lua-prefix/lib/pkgconfig${PKG_CON
 export GIT_COMMIT_HASH=%{commit}
 export GIT_BRANCH=hypxrland
 export GIT_COMMIT_MESSAGE="packaged HypXRland snapshot %{shortcommit}"
-export GIT_COMMIT_DATE=2026-11-19
+export GIT_COMMIT_DATE=2026-12-04
 export GIT_DIRTY=clean
-export GIT_TAG=v%{base_version}-475-g%{shortcommit}
-export GIT_COMMITS=8136
+export GIT_TAG=v%{base_version}-502-g%{shortcommit}
+export GIT_COMMITS=8517
 
 %cmake \
   -GNinja \
@@ -263,7 +271,7 @@ XDG_RUNTIME_DIR="$runtime_dir" %{__cmake_builddir}/Hyprland --version |
 
 %files
 %license LICENSE
-%doc example/openxr.conf contrib/hyprland-xr.lua docs/openxr/00-overview.md docs/openxr/05-configuration.md
+%doc example/openxr.lua contrib/hyprland-xr.lua docs/openxr/00-overview.md docs/openxr/05-configuration.md
 %{_libexecdir}/hypxrland/
 %{_bindir}/hypxrland-session
 %dir %{_prefix}/lib/hypxrland
@@ -274,6 +282,17 @@ XDG_RUNTIME_DIR="$runtime_dir" %{__cmake_builddir}/Hyprland --version |
 %{_prefix}/lib/hypxrland/pkgconfig/
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.57.2^20261204.1.gitbd3fbb5d8-1
+- Rebase onto Hyprland 0.57.2 (hypxrland-0.57.2 bd3fbb5d8: the 0.57.0 port
+  plus the plugin-path redirect commits through 0af4a4fa2), for Omarchy 4.6.
+- Require hyprland-no-session 0.57.x as the fallback compositor.
+- Build against aquamarine 0.16.0 (max_bpc follows the monitor bitdepth),
+  hyprgraphics 0.7.0, hyprcursor 0.1.14, hyprutils 0.14.4 and the now
+  external hyprland-protocols >= 0.8.0; new BuildRequires libcanberra.
+- Ship example/openxr.lua (0.57 replaced example/openxr.conf).
+- Obsolete hyprshare builds for the 0.56.2 compositor; hyprshare returns once
+  it is ported to 0.57.
+
 * Thu Nov 19 2026 omedora <noreply@omedora> - 0.56.2^20261119.1.git0af4a4fa2-1
 - Refresh to 0af4a4fa2: the stereo crop also reaches a subsurface that
   covers its window, so per-window stereo works for Proton games on Wine's

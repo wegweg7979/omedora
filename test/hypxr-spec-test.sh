@@ -23,17 +23,24 @@ done
 
 grep -qE '^Version:[[:space:]]+0\.57\.2$' "$COPR/hyprland.spec" \
   && pass "stable Hyprland is 0.57.2" || fail "stable Hyprland is 0.57.2"
-grep -qE '^%global commit 0af4a4fa202d59ed2fc66fca94f9acfd35509a2f$' "$HYPXR" \
+grep -qE '^%global commit bd3fbb5d8852da16937a072d340c5571766cb160$' "$HYPXR" \
   && pass "HypXRland current branch tip is pinned" || fail "HypXRland current branch tip is pinned"
-grep -qE '^%global snapshot 20261119\.1$' "$HYPXR" \
-  && pass "HypXRland uses the Nov 19 snapshot revision" \
-  || fail "HypXRland uses the Nov 19 snapshot revision"
-grep -qF '2ef67c0c8cdffe4b03d68b018fb83b43a2540b989b345c91937675b84ace5335  hypxrland-0af4a4fa202d59ed2fc66fca94f9acfd35509a2f.tar.gz' \
+grep -qE '^%global snapshot 20261204\.1$' "$HYPXR" \
+  && pass "HypXRland uses the Dec 4 snapshot revision" \
+  || fail "HypXRland uses the Dec 4 snapshot revision"
+grep -qF 'da36eb2009a30df8fe6fdc609b22a11905e49d52452d11f5bbf4a7823b384dcf  hypxrland-bd3fbb5d8852da16937a072d340c5571766cb160.tar.gz' \
   "$COPR/hypxrland.spec.sources" \
   && pass "HypXRland current archive checksum is pinned" \
   || fail "HypXRland current archive checksum is pinned"
-grep -qE '^%global base_version 0\.56\.2$' "$HYPXR" \
-  && pass "HypXRland declares the 0.56.2 base" || fail "HypXRland declares the 0.56.2 base"
+grep -qE '^%global base_version 0\.57\.2$' "$HYPXR" \
+  && pass "HypXRland declares the 0.57.2 base" || fail "HypXRland declares the 0.57.2 base"
+grep -qE '^Requires:[[:space:]]+hyprland-no-session%\{\?_isa\} >= 0\.57\.2-1$' "$HYPXR" \
+  && grep -qE '^Requires:[[:space:]]+hyprland-no-session%\{\?_isa\} < 0\.58$' "$HYPXR" \
+  && pass "HypXRland requires the stable 0.57.x fallback" || fail "HypXRland requires the stable 0.57.x fallback"
+grep -qE '^BuildRequires:[[:space:]]+pkgconfig\(aquamarine\) >= 0\.16\.0$' "$HYPXR" \
+  && grep -qE '^BuildRequires:[[:space:]]+pkgconfig\(hyprland-protocols\) >= 0\.8\.0$' "$HYPXR" \
+  && grep -qE '^BuildRequires:[[:space:]]+pkgconfig\(libcanberra\)$' "$HYPXR" \
+  && pass "HypXRland builds against the 0.57.2 dependency floors" || fail "HypXRland builds against the 0.57.2 dependency floors"
 grep -qE '^Release:[[:space:]]+1%\{\?dist\}$' "$HYPXR" \
   && pass "HypXRland snapshot is release 1" \
   || fail "HypXRland snapshot is release 1"
@@ -130,7 +137,7 @@ grep -qF 'a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002  ggml
   || fail "voice model source retains its verified LFS checksum"
 
 order=$(sed -n '/^SPECS=(/,/^)/p' "$COPR/build-repo.sh" | sed 's/#.*//' | tr '\n' ' ')
-[[ $order == *"hyprland.spec"*"omarchy-hyprland-titlebars.spec"*"hypxrhud.spec hypxrcompose.spec"*"hypxrvoice.spec"*"wivrn-hypxr.spec"*"hypxrland.spec hypxrland-stack.spec"*"omarchy-hyprland-titlebars-hypxr.spec hyprshare.spec"*"hypxrland-omedora.spec"* ]] \
+[[ $order == *"hyprland.spec"*"omarchy-hyprland-titlebars.spec"*"hypxrhud.spec hypxrcompose.spec"*"hypxrvoice.spec"*"wivrn-hypxr.spec"*"hypxrland.spec hypxrland-stack.spec"*"omarchy-hyprland-titlebars-hypxr.spec"*"hypxrland-omedora.spec"* ]] \
   && pass "canonical build order contains the complete XR wave" \
   || fail "canonical build order contains the complete XR wave"
 
@@ -138,7 +145,23 @@ order=$(sed -n '/^SPECS=(/,/^)/p' "$COPR/build-repo.sh" | sed 's/#.*//' | tr '\n
 # so each pins the exact version-release of the -devel it builds with.
 hypxr_evr="$(sed -nE 's/^%global base_version (.*)$/\1/p' "$HYPXR")^$(sed -nE 's/^%global snapshot (.*)$/\1/p' "$HYPXR").git$(sed -nE 's/^%global commit (.{9}).*$/\1/p' "$HYPXR")-$(sed -nE 's/^Release:[[:space:]]+([0-9]+)%\{\?dist\}$/\1/p' "$HYPXR")%{?dist}"
 hypxr_lua=$(sed -nE 's/^%global lua_version (.*)$/\1/p' "$HYPXR")
-for plugin in omarchy-hyprland-titlebars-hypxr hyprshare; do
+# hyprshare stays in the tree while it is out of the wave (not yet ported to
+# Hyprland 0.57): then hypxrland must obsolete exactly the build that is pinned
+# to the old compositor, one Release past it, so a ported build installs again.
+plugins=(omarchy-hyprland-titlebars-hypxr)
+share_obsoletes=$(sed -nE 's/^Obsoletes:[[:space:]]+hyprshare < (.*)$/\1/p' "$HYPXR")
+if [[ " $order " == *" hyprshare.spec "* ]]; then
+  plugins+=(hyprshare)
+  [[ -z $share_obsoletes ]] \
+    && pass "hypxrland stops obsoleting hyprshare once it is back in the wave" \
+    || fail "hypxrland stops obsoleting hyprshare once it is back in the wave"
+else
+  share_vr="$(sed -nE 's/^Version:[[:space:]]+0\^%\{snapshot\}\.git%\{shortcommit\}$/0^/p' "$COPR/hyprshare.spec")$(sed -nE 's/^%global snapshot (.*)$/\1/p' "$COPR/hyprshare.spec").git$(sed -nE 's/^%global commit (.{9}).*$/\1/p' "$COPR/hyprshare.spec")"
+  share_next=$(( $(sed -nE 's/^Release:[[:space:]]+([0-9]+)%\{\?dist\}$/\1/p' "$COPR/hyprshare.spec") + 1 ))
+  assert_equals "hypxrland obsoletes the out-of-wave hyprshare build, one Release past it" \
+    "$share_obsoletes" "$share_vr-$share_next"
+fi
+for plugin in "${plugins[@]}"; do
   spec="$COPR/$plugin.spec"
   assert_file_exists "$plugin spec exists" "$spec"
   grep -qxF "%global hypxrland_evr $hypxr_evr" "$spec" \
@@ -249,7 +272,7 @@ grep -qx 'Slice=session.slice' "$MONADO_UNIT" \
   || fail "monado-xreal unit runs in session.slice, out of uresourced's app.slice"
 
 MONADO="$COPR/monado-xreal.spec"
-# HypXRland 0af4a4fa2's subprojects/monado submodule pin.
+# HypXRland bd3fbb5d8's subprojects/monado submodule pin (unchanged since 0af4a4fa2).
 grep -qx '%global commit 6a22af15e7e0be12b28db9f12071c20100fad476' "$MONADO" \
   && pass "monado-xreal pins HypXRland's Monado submodule commit" \
   || fail "monado-xreal pins HypXRland's Monado submodule commit"

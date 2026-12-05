@@ -145,7 +145,10 @@ SPECS=(
   hypxrland.spec hypxrland-stack.spec
   # Plugins pinned to the exact hypxrland.spec build (BuildRequires
   # hypxrland-devel); hypxrland-omedora requires the titlebars one.
-  omarchy-hyprland-titlebars-hypxr.spec hyprshare.spec
+  # hyprshare.spec is out of this wave until it is ported to Hyprland 0.57
+  # (hypxrland.spec Obsoletes the 0.56 build). To bring it back: bump its pin,
+  # append hyprshare.spec here and drop that Obsoletes line.
+  omarchy-hyprland-titlebars-hypxr.spec
   hypxrland-omedora.spec
   # hyprland-omedora (the 3.8.2-era session-entry shim) is RETIRED on the 4.x
   # line: omedora-settings ships the omedora.desktop session entry and

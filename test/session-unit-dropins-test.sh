@@ -93,6 +93,22 @@ pass "the spec installs nothing under upstream's unused hyprland.desktop unit na
 
 # Every upstream user-unit drop-in directory must be reviewed here: a new one
 # needs the same rename (or an explicit decision) before it ships.
+# 4.6's two others aren't session-unit renames and aren't installed on Fedora:
+# the local-model service drop-in belongs to omarchy-local-ai (not packaged), and
+# the session.slice memory/CPU policy is machine-wide tuning that stays
+# reference material, like etc/systemd/oomd.conf.d.
+REVIEWED_DROPINS=(
+  etc/systemd/user/omarchy-agent-local-model-.service.d/10-omarchy.conf
+  etc/systemd/user/session.slice.d/10-omarchy.conf
+  "$UPSTREAM_DROPIN"
+)
 mapfile -t upstream_dropins < <(cd "$ROOT" && find etc/systemd/user -mindepth 2 -type f | sort)
 assert_equals "upstream ships exactly the reviewed user-unit drop-ins" \
-  "${upstream_dropins[*]}" "$UPSTREAM_DROPIN"
+  "${upstream_dropins[*]}" "${REVIEWED_DROPINS[*]}"
+for dropin in "${REVIEWED_DROPINS[@]}"; do
+  [[ $dropin == "$UPSTREAM_DROPIN" ]] && continue
+  if grep -E '^[^#]*' "$SPEC" | grep -qF "${dropin#etc/systemd/user/}"; then
+    fail "the spec does not install $dropin"
+  fi
+done
+pass "the spec installs neither the local-model nor the session.slice drop-in"

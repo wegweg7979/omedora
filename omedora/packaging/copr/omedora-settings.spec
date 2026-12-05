@@ -195,13 +195,20 @@ install -Dpm644 default/hypr/toggles/flags.lua \
 # ---------------------------------------------------------------------------
 # systemd user units.
 install -d %{buildroot}%{_userunitdir}
-install -pm644 default/systemd/user/*.service \
+install -pm644 default/systemd/user/*.service default/systemd/user/*.timer \
   %{buildroot}%{_userunitdir}/
+# omarchy-camera-relay/-guard are templates: omarchy-camera-tuning renders their
+# @RELAY_BIN@/@GUARD_BIN@ into the user's own unit dir on the machines whose
+# camera needs the relay. They stay under /usr/share/omarchy/default/.
+rm %{buildroot}%{_userunitdir}/omarchy-camera-relay.service \
+  %{buildroot}%{_userunitdir}/omarchy-camera-guard.service
 # NOT INSTALLED from default/systemd/user/: app.slice.d/10-oomd.conf (oomd
 # policy, reference only like etc/systemd/oomd.conf.d) and 4.5.0's
 # wireplumber.service.d/10-omarchy-camera-access.conf, whose
 # omarchy-hw-wait-camera-access waits only on Snapdragon laptops (Omedora
-# builds x86_64 only). Both stay under /usr/share/omarchy/default/.
+# builds x86_64 only), and 4.6's 20-omarchy-soundwire.conf, a hardware wait
+# for the SoundWire laptops whose UCM fixes are Arch-only migrations. All stay
+# under /usr/share/omarchy/default/.
 # Keep existing absolute wants links valid until the per-user migration
 # replaces the retired notifier name. The directory watcher itself is gone.
 ln -s omarchy-migrate-notify.service \
@@ -428,6 +435,10 @@ desktop-file-validate %{buildroot}%{_datadir}/wayland-sessions/omedora.desktop
 /etc/skel/.local/
 # systemd user units + sleep hook.
 %{_userunitdir}/bt-agent.service
+%{_userunitdir}/omarchy-boot-notify.service
+%{_userunitdir}/omarchy-browser-prewarm.service
+%{_userunitdir}/omarchy-clock-resync.service
+%{_userunitdir}/omarchy-clock-resync.timer
 %{_userunitdir}/omarchy-crash-watch.service
 %{_userunitdir}/omarchy-fcitx5.service
 %{_userunitdir}/omarchy-migrate-notify.service

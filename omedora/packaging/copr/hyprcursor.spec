@@ -1,13 +1,13 @@
 # hyprcursor.spec — the Hyprland cursor format, library and utilities (omedora).
 #
 # BuildRequired by hyprland. Fedora 44 ships a stale 0.1.11; omedora vendors
-# 0.1.13 (newer EVR ⇒ auto-upgrade). Adapted from solopasha/hyprlandRPM.
+# 0.1.14 (newer EVR ⇒ auto-upgrade). Adapted from solopasha/hyprlandRPM.
 # omedora conventions: pinned Version, explicit Release + changelog, soname via
 # glob.
 
 Name:           hyprcursor
-Version:        0.1.13
-Release:        2%{?dist}
+Version:        0.1.14
+Release:        1%{?dist}
 Summary:        The hyprland cursor format, library and utilities
 
 License:        BSD-3-Clause
@@ -58,6 +58,10 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.1.14-1
+- Update to hyprcursor 0.1.14, the version Omarchy 4.6 stable ships.
+  SONAME stays 0.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.1.13-2
 - Rebuild against hyprutils 0.14.0 (libhyprutils SONAME 12 -> 13), pulled in
   transitively via hyprlang.

@@ -912,11 +912,11 @@ reason = "Local model runtime for the agents panel (podman + per-model systemd u
 
 [fantasi]
 source = "skip"
-reason = "TODO(copr): Omarchy's image maker (omacom app, new 4.6 base package); needs a COPR spec."
+reason = "Omarchy's image maker (omacom app, new 4.6 base package). It only drives omarchy-local-ai's image models, which are Arch-only (skipped above), so on Fedora it would install with nothing to run. Package it when local-ai is ported."
 
 [flowtunes]
 source = "skip"
-reason = "TODO(copr): Omarchy's music app (omacom app, new 4.6 base package); needs a COPR spec."
+reason = "Omarchy's music app (omacom app, new 4.6 base package). It only plays omarchy-local-ai's music model, which is Arch-only (skipped above), so on Fedora it would install with nothing to run. Package it when local-ai is ported."
 
 [folio]
 source = "dnf"
@@ -944,7 +944,7 @@ reason = "No coding agent is installed out of the box on Fedora; agents install 
 
 [playwright-cli]
 source = "skip"
-reason = "TODO(copr): npm-based browser automation CLI the agents use; not packaged for Fedora. A user's mise playwright stays (migration 1796437732)."
+reason = "npm-based browser automation CLI for coding agents. Not installed out of the box on Fedora, like the other agent tooling (Omedora installs no AI coding tools by default); a user's own mise playwright stays (migration 1796437732)."
 
 [maplemono-nf-cn-basic]
 source = "skip"

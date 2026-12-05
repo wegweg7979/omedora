@@ -104,7 +104,11 @@ done
 dnf check >/tmp/dnfcheck.log 2>&1 || { cat /tmp/dnfcheck.log; fail "dnf check"; }
 echo "dnf check clean"
 
-grep -q pacman /tmp/up1.log /tmp/up2.log && { grep pacman /tmp/up1.log | head -3; fail "pacman in the Fedora update path"; }
+# A pacman invocation, not prose: upstream migration titles mention pacman
+# ("Leave Firefox and Zen updates to pacman ..."), and the update prints them.
+pacman_run='(^|[[:space:]/])(sudo +)?(pacman|omarchy-update-pacman|yay|paccache)(: | +-[A-Za-z])'
+grep -qE "$pacman_run" /tmp/up1.log /tmp/up2.log \
+  && { grep -hE "$pacman_run" /tmp/up1.log /tmp/up2.log | head -3; fail "pacman in the Fedora update path"; }
 echo "no pacman in the update path"
 
 if grep -nE 'Migration .* failed|migration.*FAILED|Failed to run migration' /tmp/up1.log /tmp/up2.log; then

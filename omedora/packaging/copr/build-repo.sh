@@ -71,7 +71,7 @@ SPECS=(
   # only; omarchy-screensaver is a vendored cargo build like tensaku; the three
   # omarchy-themes-* packages are noarch data (theme stills, intros, loops).
   # No intra-stack BuildRequires, so order is flexible.
-  qtengine.spec omaview.spec omarchy-screensaver.spec
+  qtengine.spec omaview.spec plain.spec omarchy-screensaver.spec
   omarchy-themes-backgrounds.spec omarchy-themes-intros.spec omarchy-themes-loops.spec
   # ttfx is the native terminal-effects engine used by Quattro's screensaver
   # and first-run provisioner. Its Rust dependency set is vendored for COPR.

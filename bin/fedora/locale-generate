@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Fedora sibling of omarchy-locale-generate (Setup > Language). Arch generates
+# Fedora sibling of omarchy-locale-generate (Setup > Language and Region). Arch generates
 # locales from /etc/locale.gen with locale-gen; Fedora ships them prebuilt in
 # glibc-langpack-<lang> packages and has neither. Same contract as the Arch
 # helper: the code only selects a locale from the packaged registry, and nothing
@@ -15,9 +15,12 @@ if (( EUID == 0 )); then
   export PATH=/usr/bin:/usr/sbin:/bin:/sbin
 fi
 
+# The language registry, and the regions Setup > Region > Formats adds (4.6).
 registry=/usr/share/omarchy/default/i18n/locales.json
+regions=/usr/share/omarchy/default/i18n/regions.json
 if (( EUID != 0 )); then
   registry=${OMARCHY_LOCALE_REGISTRY:-$registry}
+  regions=${OMARCHY_REGION_REGISTRY:-$regions}
 fi
 
 code=${1:-}
@@ -26,9 +29,11 @@ if (( $# != 1 )) || [[ ! $code =~ ^[a-z]{2,3}(-[A-Za-z]{2})?$ ]]; then
   exit 1
 fi
 
-locale=$(jq -r --arg code "$code" '.[$code].locale // empty' "$registry")
+[[ -e $regions ]] || regions=/dev/null
+locale=$(jq -nr --arg code "$code" --slurpfile languages "$registry" --slurpfile regions "$regions" \
+  '($languages[0] + ($regions[0] // {}))[$code].locale // empty')
 if [[ ! $locale =~ ^([a-z]{2,3})_[A-Z]{2}\.UTF-8$ ]]; then
-  echo "Unknown language code: $code" >&2
+  echo "Unknown language or region code: $code" >&2
   exit 1
 fi
 lang=${BASH_REMATCH[1]}

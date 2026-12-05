@@ -24,6 +24,7 @@ stub locale 'printf "C\nC.utf8\nen_US.utf8\nPOSIX\n"'
 run() {
   : >"$MOCK_LOG"
   OMARCHY_DISTRO=fedora OMARCHY_LOCALE_REGISTRY="$ROOT/default/i18n/locales.json" \
+    OMARCHY_REGION_REGISTRY="$ROOT/default/i18n/regions.json" \
     PATH="$SHIM:$ROOT/bin:/usr/bin:/bin" bash "$ROOT/bin/omarchy-locale-generate" "$@" \
     >"$SCRATCH/out" 2>&1
 }
@@ -40,6 +41,13 @@ run no >/dev/null && rc=0 || rc=$?
 grep -qx 'sudo dnf install -y glibc-langpack-nb' "$MOCK_LOG" \
   && pass "Norwegian installs the nb langpack the registry locale names" \
   || { cat "$MOCK_LOG" >&2; fail "Norwegian installs the nb langpack the registry locale names"; }
+
+# Setup > Region > Formats (4.6) generates a region's locale through the same helper.
+run en-GB && rc=0 || rc=$?
+assert_equals "a region code exits 0" "0" "$rc"
+grep -qF 'dnf install -y glibc-langpack-en' "$MOCK_LOG" \
+  && pass "a region installs its language's langpack" \
+  || { cat "$MOCK_LOG" >&2; fail "a region installs its language's langpack"; }
 
 run en && rc=0 || rc=$?
 assert_equals "an available locale exits 0" "0" "$rc"

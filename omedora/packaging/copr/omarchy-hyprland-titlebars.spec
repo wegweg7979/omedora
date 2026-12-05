@@ -1,7 +1,7 @@
 # omarchy-hyprland-titlebars.spec — Omarchy's floating-workspace titlebars (omedora).
 #
 # A Hyprland plugin (a hyprbars fork; it still registers as "hyprbars") that
-# Omarchy 4.5's floating workspace mode loads. Omarchy hardcodes its path,
+# Omarchy's floating workspace mode (4.5 and later) loads. Omarchy hardcodes its path,
 # /usr/lib/omarchy-hyprland-titlebars/titlebars.so, in
 # default/hypr/workspace-modes.lua and skips titlebars when the file is absent,
 # so the upstream install path is kept on Fedora too.
@@ -15,14 +15,14 @@
 # ships 5.4), so the 5.5.0 headers come from the release tarball hyprland.spec
 # builds. Nothing links Lua here: the compositor exports it to plugins.
 
-%global hyprland_evr 0.56.2-2%{?dist}
+%global hyprland_evr 0.57.2-1%{?dist}
 %global lua_version 5.5.0
 # Matches the Arch package (!lto) and upstream's plugin builds.
 %global _lto_cflags %{nil}
 
 Name:           omarchy-hyprland-titlebars
-Version:        0.2.2
-Release:        2%{?dist}
+Version:        0.7.4
+Release:        1%{?dist}
 Summary:        Titlebars for Omarchy's floating workspaces (Hyprland plugin)
 
 License:        BSD-3-Clause AND MIT
@@ -38,13 +38,13 @@ BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 # Hyprland's render headers include glslang's C interface.
 BuildRequires:  glslang-devel
-BuildRequires:  pkgconfig(aquamarine) >= 0.15.1
+BuildRequires:  pkgconfig(aquamarine) >= 0.16.0
 BuildRequires:  pkgconfig(cairo)
 BuildRequires:  pkgconfig(egl)
-BuildRequires:  pkgconfig(hyprcursor) >= 0.1.13
-BuildRequires:  pkgconfig(hyprgraphics) >= 0.5.1
+BuildRequires:  pkgconfig(hyprcursor) >= 0.1.14
+BuildRequires:  pkgconfig(hyprgraphics) >= 0.7.0
 BuildRequires:  pkgconfig(hyprlang) >= 0.6.8
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.0
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(libinput)
 BuildRequires:  pkgconfig(libudev)
@@ -98,6 +98,12 @@ grep -qF "$PWD/lua-include/lua.h" deps.txt
 %{_prefix}/lib/%{name}/titlebars.so
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.7.4-1
+- Update to omarchy-hyprland-titlebars 0.7.4, the version Omarchy 4.6 stable
+  ships, built for Hyprland 0.57.2-1 (aquamarine 0.16.0, hyprgraphics 0.7.0).
+  0.7.x adds decorationMode.cpp and links hyprgraphics directly; the install
+  path is unchanged.
+
 * Wed Nov 18 2026 omedora <noreply@omedora> - 0.2.2-2
 - Rebuild for Hyprland 0.56.2-2 (aquamarine 0.15.1).
 

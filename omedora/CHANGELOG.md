@@ -1,3 +1,12 @@
+## Unreleased
+
+Game Vibes, Omarchy 4.6's arcade and game studio, is ported onto the 4.5 line: `omarchy games vibes …` (launch, install, copy, remove, update) with the Studio server, the arcade page and the four bundled games from `default/games/`, the "Game Vibes" launcher plus icon, a full-screen window rule, and the `omarchy-make-game` skill. It rides in `omedora-settings`; nothing new is packaged. Distro divergences: the app window's class is matched for any Chromium-family browser (Brave Origin is the default browser here, not Chrome), 4.6's `games.lua` tag rules are not carried because 4.5's Lua API has no `o.has_tag`, and the Studio's local-model picks stay empty until `omarchy-models` (a 4.6 command) exists. On the next upstream rebase these stop being brand-new files, so their modified lines then need `ALLOW`/`CARRIED` entries in `test/byte-identity-test.sh`.
+
+- port(games): Game Vibes arcade and studio from Omarchy 4.6
+- port(games): match any Chromium browser's app window class
+- port(i18n): carry 4.6's three Game Vibes strings into all 50 locales
+- test(games): Game Vibes Studio isolation/hot-reload suite; 4.6's agent hook skips
+
 ## v0.3.0-beta.1 — 2026-11-04 (Omarchy 4.5.0)
 
 Omedora moves to Omarchy 4.5.0. The 4.5 base apps (Omasnap, OWE, Hype, Monologue, Signed and Disktree) come from the Omedora COPR; Gliff and the Hyprland titlebars are not available on Fedora yet. Voxtype is now the default dictation backend, and dictation moves to Alt+Space with Right Alt as push-to-talk. Other 4.5 changes: Ctrl + the display brightness keys drive the keyboard backlight, Alt+Shift+Tab cycles windows backwards, and installs no longer join the docker group by default. Fedora 44 and Fedora 45 are both supported, including the in-place 44→45 upgrade. Everything from the 0.2.0-beta.8 and beta.9 releases is included, as are kitty 0.50.0 and the Nov 2 HypXR snapshots in the COPR.

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Game Vibes
+Comment=Little games to play, and to keep making with an agent
+Exec=omarchy-games-vibes-launch
+Icon=omarchy-game-vibes
+Categories=Game;
+Terminal=false
+StartupNotify=true
+StartupWMClass=brave-127.0.0.1__game-vibes-Default
+# Omedora: StartupWMClass is the Chromium brand of the browser the window opens
+# in. Brave Origin is Omedora's installed default browser, so that is the class
+# a stock Fedora host reports; it only affects grouping in the launcher.

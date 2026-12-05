@@ -270,8 +270,27 @@ run_update_pass() {
 
   verify_managed_candidates "${managed[@]}"
   if (( ${#managed[@]} > 0 )); then
-    "${dnf_cmd[@]}" install --refresh -y --setopt=install_weak_deps=False \
-      --exclude=omedora --exclude=omedora-settings "${managed[@]}"
+    # dnf5 `install` leaves an already-installed package at its current version
+    # ("already installed. Nothing to do."), so installed managed RPMs go
+    # through an upgrade action and only the missing ones through install, in
+    # one transaction so a stack that moves together (a Hyprland bump and the
+    # plugins pinned to it) resolves together.
+    local -A installed_names=()
+    local -a upgrade=() install=() actions=()
+    while IFS= read -r package; do
+      [[ -n $package ]] && installed_names["$package"]=1
+    done < <(rpm -q --qf '%{NAME}\n' "${managed[@]}" 2>/dev/null || true)
+    for package in "${managed[@]}"; do
+      if [[ -n ${installed_names[$package]:-} ]]; then
+        upgrade+=("$package")
+      else
+        install+=("$package")
+      fi
+    done
+    (( ${#upgrade[@]} == 0 )) || actions+=(--action=upgrade "${upgrade[@]}")
+    (( ${#install[@]} == 0 )) || actions+=(--action=install "${install[@]}")
+    "${dnf_cmd[@]}" do --refresh -y --setopt=install_weak_deps=False \
+      --exclude=omedora --exclude=omedora-settings "${actions[@]}"
   fi
 
   if $has_omedora; then

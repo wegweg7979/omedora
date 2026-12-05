@@ -135,7 +135,7 @@ update OMEDORA_OS_RELEASE="$OS_F45" PROBE_RC=1 \
   INSTALLED=$'hyprland-no-session 0.56.2-1.fc45 copr:copr.fedorainfracloud.org:agaspar:omedora-4'
 assert_equals "a supported release updates normally" "$update_rc" "0"
 assert_output_lacks "the probe never runs when the COPR enables" "$(cat "$MOCK_LOG")" "--chroot-available"
-assert_output_contains "the managed transaction runs" "$(cat "$MOCK_LOG")" "dnf install --refresh -y"
+assert_output_contains "the managed transaction runs" "$(cat "$MOCK_LOG")" "dnf do --refresh -y"
 assert_output_contains "the COPR enable output is still shown" "$update_out" "Enabling a Copr repository."
 assert_output_lacks "current-release builds raise no rebuild warning" "$update_out" "older Fedora"
 

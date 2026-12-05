@@ -1,13 +1,13 @@
 # hyprgraphics.spec — Hyprland graphics / resource utilities (omedora).
 #
 # BuildRequired by hyprtoolkit, hyprland, hyprlock. Fedora 44 ships a stale
-# 0.1.5; omedora vendors 0.5.1 (newer EVR ⇒ auto-upgrade). Adapted from
+# 0.1.5; omedora vendors 0.7.0 (newer EVR ⇒ auto-upgrade). Adapted from
 # solopasha/hyprlandRPM. omedora conventions: pinned Version, explicit Release +
 # changelog, soname via glob.
 
 Name:           hyprgraphics
-Version:        0.5.1
-Release:        2%{?dist}
+Version:        0.7.0
+Release:        1%{?dist}
 Summary:        Hyprland graphics / resource utilities
 
 License:        BSD-3-Clause
@@ -29,7 +29,7 @@ BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(cairo)
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.0
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(libjpeg)
 BuildRequires:  pkgconfig(libjxl_cms)
 BuildRequires:  pkgconfig(libjxl_threads)
@@ -75,6 +75,11 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.7.0-1
+- Update to hyprgraphics 0.7.0, the version Omarchy 4.6 stable ships.
+- SONAME 4 -> 6: hyprtoolkit, hyprland, hypxrland, hyprshare and both
+  titlebars plugins are rebuilt in the same wave.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.5.1-2
 - Rebuild against hyprutils 0.14.0 (libhyprutils SONAME 12 -> 13).
 

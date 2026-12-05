@@ -38,8 +38,24 @@ ID=fedora
 VERSION_ID="44"
 PRETTY_NAME="Fedora Linux 44 (Workstation Edition)"')
 
-actual=$(OMARCHY_OS_RELEASE_PATH="$fedora_release" "$DISTRO")
+# The ostree seam: an explicitly-pinned marker path is what decides whether a
+# Fedora host resolves to the immutable token, so these fixtures stay
+# deterministic on an ostree host (this test's own host included).
+nomarker="$TMPDIR/no-such-marker"
+marker="$TMPDIR/ostree-booted"
+: >"$marker"
+
+actual=$(OMARCHY_OSTREE_MARKER="$nomarker" OMARCHY_OS_RELEASE_PATH="$fedora_release" "$DISTRO")
 assert_equals "ID=fedora is detected as fedora" "$actual" "fedora"
+
+actual=$(OMARCHY_OSTREE_MARKER="$marker" OMARCHY_OS_RELEASE_PATH="$fedora_release" "$DISTRO")
+assert_equals "ID=fedora with the ostree marker is fedora-ostree" "$actual" "fedora-ostree"
+
+actual=$(OMARCHY_OSTREE_MARKER="$marker" OMARCHY_OS_RELEASE_PATH="$arch_release" "$DISTRO")
+assert_equals "the ostree marker leaves arch alone" "$actual" "arch"
+
+actual=$(OMARCHY_OSTREE_MARKER= OMARCHY_OS_RELEASE_PATH="$fedora_release" "$DISTRO")
+assert_equals "an explicitly empty marker forces mutable fedora" "$actual" "fedora"
 
 # --- ID_LIKE fallback: AlmaLinux ish (ID_LIKE=fedora) ---
 almalinux_release=$(write_fixture almalinux-release 'NAME="AlmaLinux"
@@ -47,7 +63,7 @@ ID=almalinux
 ID_LIKE="rhel centos fedora"
 PRETTY_NAME="AlmaLinux 9"')
 
-actual=$(OMARCHY_OS_RELEASE_PATH="$almalinux_release" "$DISTRO")
+actual=$(OMARCHY_OSTREE_MARKER="$nomarker" OMARCHY_OS_RELEASE_PATH="$almalinux_release" "$DISTRO")
 assert_equals "ID_LIKE=...fedora... falls back to fedora" "$actual" "fedora"
 
 # --- ID_LIKE fallback: Manjaro (ID_LIKE=arch) ---
@@ -82,5 +98,5 @@ assert_exit_code "missing os-release exits 1" 1 \
 quoted_release=$(write_fixture quoted-release 'ID="fedora"
 PRETTY_NAME="Fedora Linux 44"')
 
-actual=$(OMARCHY_OS_RELEASE_PATH="$quoted_release" "$DISTRO")
+actual=$(OMARCHY_OSTREE_MARKER="$nomarker" OMARCHY_OS_RELEASE_PATH="$quoted_release" "$DISTRO")
 assert_equals "quoted ID values are unquoted" "$actual" "fedora"

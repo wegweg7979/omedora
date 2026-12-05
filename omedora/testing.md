@@ -100,7 +100,7 @@ For a rebase, run byte identity against the candidate commit when the prepared
 pin tag has not been created yet:
 
 ```bash
-OMEDORA_BASE_TAG=ac2690cd7be4f47e4a255f5e2e78d904d436b068 \
+OMEDORA_BASE_TAG=1b37ae97a9c2f52ed8ad156182f6b6505175d10e \
   bash test/byte-identity-test.sh
 ```
 

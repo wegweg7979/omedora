@@ -1,8 +1,8 @@
 # Omedora 4 architecture
 
-> **Current base (2026-11-22):** Omarchy `v4.5.0`, commit
-> `ac2690cd7be4f47e4a255f5e2e78d904d436b068`. The immutable Omedora
-> pin is `omedora-base-20261122-omarchy4-ac2690cd`, to be cut locally on this
+> **Current base (2026-12-04):** Omarchy `v4.6.0`, commit
+> `1b37ae97a9c2f52ed8ad156182f6b6505175d10e`. The immutable Omedora
+> pin is `omedora-base-20261204-omarchy4-1b37ae97`, to be cut locally on this
 > branch; push the tag before the branch at promote time.
 
 Omedora is an additive Fedora port of Omarchy, not a separate implementation.

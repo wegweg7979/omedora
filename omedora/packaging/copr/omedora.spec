@@ -67,6 +67,11 @@ Requires:       python3
 # HypXR builds pinned to it. test/hypxr-spec-test.sh keeps it at hyprland.spec's
 # Version.
 Requires:       hyprland-no-session >= 0.57.2
+# Theme stills left Omarchy's git tree in 4.6: every theme's backgrounds/ now
+# comes from a data package, and upstream's Arch recipe carries this one as a
+# dependency of the omarchy package. The Fedora side had no such line, so an
+# image built from 4.6 shipped themes with no wallpapers at all.
+Requires:       omarchy-themes-backgrounds
 Requires:       uwsm
 Requires:       quickshell
 Requires:       foot

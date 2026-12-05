@@ -902,8 +902,9 @@ names = ["omarchy-themes-intros"]
 reason = "Theme intro videos, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-intros). Noarch data built by omedora/packaging/copr/omarchy-themes-intros.spec into /usr/share/omarchy/themes/<theme>/backgrounds/intros, where omarchy-theme-set looks."
 
 [omarchy-themes-loops]
-source = "skip"
-reason = "TODO(copr): theme background loops, split out of the omarchy package in 4.6; needs a COPR spec (data only)."
+source = "dnf"
+names = ["omarchy-themes-loops"]
+reason = "Theme background loops, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-loops). Noarch data built by omedora/packaging/copr/omarchy-themes-loops.spec into /usr/share/omarchy/themes/<theme>/backgrounds/loops."
 
 [omarchy-local-ai]
 source = "skip"

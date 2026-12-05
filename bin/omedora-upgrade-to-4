@@ -180,6 +180,7 @@ v4_kept_packages=(
   omedora-nerd-fonts
   lazygit lazydocker mise starship usage satty tensaku omacut omawrite omacalc
   omasnap owe hype monologue signed disktree
+  qtengine qtengine-qt5
   ttfx herdr
   gpu-screen-recorder
   hyprland-preview-share-picker

@@ -928,8 +928,9 @@ source = "skip"
 reason = "TODO(copr): Omarchy 4.6's default text editor; needs a COPR spec. omarchy-launch-editor falls back to nvim without it. Setup > Defaults > Editor > Plain is hidden on Fedora."
 
 [qtengine]
-source = "skip"
-reason = "TODO(copr), release blocker: Qt platform theme; 4.6's envs.lua sets QT_QPA_PLATFORMTHEME=qtengine, so Qt apps lose theming without it. Needs a COPR spec."
+source = "dnf"
+names = ["qtengine", "qtengine-qt5"]
+reason = "Qt platform theme (github.com/kossLAN/qtengine); 4.6's envs.lua sets QT_QPA_PLATFORMTHEME=qtengine. Not in Fedora; built by omedora/packaging/copr/qtengine.spec, split like the PKGBUILD into the Qt 6 theme and qtengine-qt5 so Qt 5 apps are themed too. Rebuild it when Fedora moves to a new Qt minor release (private platform-theme API)."
 
 [pi-coding-agent]
 source = "skip"

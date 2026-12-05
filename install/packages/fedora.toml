@@ -547,8 +547,8 @@ reason = "See qt6-base: development files for building Qt Quick apps."
 
 [qt6-multimedia]
 source = "dnf"
-names = ["qt6-qtmultimedia-devel"]
-reason = "See qt6-base."
+names = ["qt6-qtmultimedia"]
+reason = "Arch's qt6-multimedia is the runtime library; Fedora keeps it as qt6-qtmultimedia. The -devel headers (qt6-qtmultimedia-devel) are removed from the image at build time because the image ships no toolchain, so mapping to them would make migration 1790702362's add exit 1 and abort the rest of the queue."
 
 [qt6-svg]
 source = "dnf"

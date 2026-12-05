@@ -7,6 +7,13 @@
 # from the ESP, while the login screen and shutdown splash read from
 # /var/lib/omarchy/login; all of them are root's to write, which
 # omarchy-theme-set-splash-colors does.
+# omedora: Arch-only. Fedora keeps Plymouth and GDM, so there is no Omarchy boot
+# splash, login screen or shutdown icon to color, and no prompt for root on
+# every theme switch. The body below is byte-identical to upstream.
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+  exit 0
+fi
+
 SYSTEM_COPY=${OMARCHY_SPLASH_COLORS_PATH:-/var/lib/omarchy/login/colors}
 SHUTDOWN_ICON=${SYSTEM_COPY%/*}/shutdown.png
 

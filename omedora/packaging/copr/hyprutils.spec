@@ -2,13 +2,13 @@
 #
 # Foundational library: nearly every other hypr* component BuildRequires
 # hyprutils-devel. Fedora 44 ships a STALE 0.7.1; omedora vendors the current
-# 0.14.2 (newer EVR ⇒ dnf upgrades the stale copy automatically, so the rest of
+# 0.14.4 (newer EVR ⇒ dnf upgrades the stale copy automatically, so the rest of
 # our stack — which needs the new ABI — is installable). Adapted from
 # solopasha/hyprlandRPM. omedora conventions: pinned Version, explicit Release +
 # changelog, soname owned via glob (self-adjusting across releases).
 
 Name:           hyprutils
-Version:        0.14.2
+Version:        0.14.4
 Release:        1%{?dist}
 Summary:        Hyprland utilities library used across the ecosystem
 
@@ -58,6 +58,10 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.14.4-1
+- Update to hyprutils 0.14.4, the version Omarchy 4.6 stable ships and
+  Hyprland 0.57.2's minimum (0.14.3). Additive API only; SONAME stays 13.
+
 * Wed Nov 18 2026 omedora <noreply@omedora> - 0.14.2-1
 - Update to hyprutils 0.14.2, the version Omarchy stable ships and
   hyprtoolkit 0.6.0's minimum. SONAME stays 13.

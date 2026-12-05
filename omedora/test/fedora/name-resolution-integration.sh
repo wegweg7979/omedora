@@ -71,7 +71,8 @@ pkg_map = tomllib.loads((repo / "install/packages/fedora.toml").read_text())
 # Commands whose package calls are Arch-only by construction on Fedora.
 arch_only = {
   "omarchy-update-keyring",        # exits before pacman-key on Fedora
-  "omarchy-toggle-hybrid-gpu",     # supergfxctl/asusctl are skipped in the map
+  "omarchy-toggle-hybrid-gpu",     # 4.5 name of omarchy-device-gpu-hybrid
+  "omarchy-device-gpu-hybrid",     # supergfxctl/asusctl: ASUS COPR, not vetted (asusctl is skipped in the map)
   "omarchy-windows-vm",            # menu-gated; Fedora uses its own virt stack
 }
 

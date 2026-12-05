@@ -203,7 +203,6 @@ ALLOW["default/omarchy/omarchy-menu.jsonc"]='  "setup.default.browser.chrome": {
   "update.omarchy": {"icon":"","iconFont":"omarchy","label":"Omarchy","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
   "setup.default.browser.ladybird": {"icon":"","iconFont":"omarchy","label":"Ladybird","checked":"[[ \"$(omarchy-default-browser)\" == \"ladybird\" ]]","action":"omarchy-default-browser ladybird"},
   "setup.default.dictation.hex": {"icon":"","label":"Hex","checked":"[[ \"$(omarchy-default-dictation)\" == \"hex\" ]]","action":"omarchy-default-dictation hex"},
-  "setup.default.editor.plain": {"icon":"","label":"Plain","checked":"[[ \"$(omarchy-default-editor)\" == \"plain\" ]]","action":"omarchy-default-editor plain"},
   "setup.security.secure-boot": {"icon":"󰒃","label":"Secure Boot","when":"omarchy-pkg-present omarchy-boot-secure && { [[ $(omarchy-boot-backend) == \"systemd-boot\" ]] || omarchy-boot-switch --available; }","action":"omarchy-launch-floating-terminal-with-presentation omarchy-setup-security-secure-boot"},
   "install.style.font.maple": {"icon":"","label":"Maple Mono CN","disabled":"omarchy-pkg-present maplemono-nf-cn-basic || omarchy-pkg-present maplemono-nf-cn","action":"omarchy-install-font '"'"'Maple Mono CN'"'"' maplemono-nf-cn-basic '"'"'Maple Mono NF CN'"'"'"},
   "install.browser.ladybird": {"icon":"","iconFont":"omarchy","label":"Ladybird","disabled":"omarchy-pkg-present ladybird-bin","action":"omarchy-launch-floating-terminal-with-presentation '"'"'omarchy-install-browser ladybird'"'"'"},

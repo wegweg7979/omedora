@@ -928,8 +928,9 @@ names = ["omaview"]
 reason = "Omarchy 4.6's picture viewer and media player (Qt6, github.com/omacom/omaview); screen-recording and download notifications open it. Not in Fedora; built from source by omedora/packaging/copr/omaview.spec (CMake). Requires ffmpeg/ffprobe by path."
 
 [plain]
-source = "skip"
-reason = "TODO(copr): Omarchy 4.6's default text editor; needs a COPR spec. omarchy-launch-editor falls back to nvim without it. Setup > Defaults > Editor > Plain is hidden on Fedora."
+source = "dnf"
+names = ["plain"]
+reason = "Omarchy 4.6's default text editor (Qt6, github.com/omacom/plain); omarchy-launch-editor and Setup > Defaults > Editor > Plain use it. Not in Fedora; built from source by omedora/packaging/copr/plain.spec (CMake)."
 
 [qtengine]
 source = "dnf"

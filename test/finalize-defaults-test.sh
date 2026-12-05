@@ -6,7 +6,7 @@
 # bin/omarchy-provision-user (the browser/mailto claims), while keeping the
 # Arch path byte-identical to upstream omarchy:
 #
-#   - Arch:   always forces chromium.desktop + HEY.desktop (upstream parity).
+#   - Arch:   always claims google-chrome.desktop, no mailto (upstream 4.6 parity).
 #   - Fedora, existing installed default (firefox/thunderbird): left alone.
 #   - Fedora, no default set: Chromium / HEY claimed.
 #   - Fedora, stale default pointing at an uninstalled app: claimed.
@@ -181,25 +181,32 @@ run_finalize() {  # $1 distro  $2 browser-get-out  $3 mailto-query-out
   (
     export HOME="$TMP/home-$1"
     rm -rf "$HOME"; mkdir -p "$HOME"
+    # Everything provision-user writes stays under the temp HOME: an inherited
+    # XDG_CONFIG_HOME once let omarchy-agent-instructions link the real
+    # ~/.config/AGENTS.md into this test's temp dir.
+    export XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" \
+      XDG_CACHE_HOME="$HOME/.cache"
     export OMARCHY_DISTRO="$1" OMARCHY_PATH="$ROOT" OMARCHY_INSTALL="$FIXTURE"
     export MOCK_XDG_GET_OUT="$2" MOCK_XDG_GET_RC=0 MOCK_XDG_MAILTO="${3-}"
     bash "$ROOT/bin/omarchy-provision-user" --force
   )
 }
 
-# Arch: upstream parity — unconditional claims even when defaults exist.
+# Arch: upstream parity — 4.6 claims Google Chrome for the web types even
+# when a default exists, and no longer claims mailto.
 : >"$DATA_HOME/applications/firefox.desktop"
 : >"$DATA_HOME/applications/thunderbird.desktop"
 out=$(run_finalize arch "firefox.desktop" "thunderbird.desktop")
-# (Upstream's Arch lines set the browser + mailto; the http(s) handler claims
-# are part of the Fedora policy file only.)
-if log_has 'xdg-settings set default-web-browser chromium.desktop'; then
-  pass "Arch finalize forces chromium even when a default exists (upstream parity)"
+if log_has 'xdg-mime default google-chrome.desktop text/html x-scheme-handler/http x-scheme-handler/https'; then
+  pass "Arch finalize claims Google Chrome even when a default exists (upstream parity)"
 else
   cat "$MOCK_LOG" >&2
-  fail "Arch finalize forces chromium even when a default exists (upstream parity)"
+  fail "Arch finalize claims Google Chrome even when a default exists (upstream parity)"
 fi
-assert_mailto_forced "Arch finalize forces HEY even when a handler exists (upstream parity)"
+assert_mailto_not_forced "Arch finalize claims no mailto handler (upstream parity)"
+[[ ! -e $TMP/home-arch/.config/AGENTS.md || -L $TMP/home-arch/.config/AGENTS.md ]] \
+  && pass "provision-user's agent instructions stay under the temp HOME" \
+  || fail "provision-user's agent instructions stay under the temp HOME"
 
 # Fedora: existing installed defaults respected end-to-end.
 out=$(run_finalize fedora "firefox.desktop" "thunderbird.desktop")

@@ -17,7 +17,9 @@ Summary:        Omarchy network speed test client
 License:        MIT
 URL:            https://github.com/omacom/omarchy-speedtest
 Source0:        https://github.com/omacom/omarchy-speedtest/archive/refs/tags/v%{version}.tar.gz
-Source1:        omarchy-speedtest_%{version}_linux_amd64.tar.gz
+# Full URL, not a bare filename: spectool only fetches URL sources, and the
+# release bundle is not committed to this repo.
+Source1:        https://github.com/omacom/omarchy-speedtest/releases/download/v%{version}/omarchy-speedtest_%{version}_linux_amd64.tar.gz
 
 ExclusiveArch:  x86_64
 %global debug_package %{nil}

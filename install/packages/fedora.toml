@@ -920,8 +920,9 @@ source = "skip"
 reason = "TODO(copr), release blocker: Omarchy 4.6's file manager. omarchy-launch-files, the portal FileChooser and the dock call it; needs a COPR spec. Nautilus stays installed meanwhile."
 
 [omaview]
-source = "skip"
-reason = "TODO(copr), release blocker: Omarchy 4.6's image/video viewer (screen-recording and download notifications open it); needs a COPR spec. imv and mpv stay installed meanwhile."
+source = "dnf"
+names = ["omaview"]
+reason = "Omarchy 4.6's picture viewer and media player (Qt6, github.com/omacom/omaview); screen-recording and download notifications open it. Not in Fedora; built from source by omedora/packaging/copr/omaview.spec (CMake). Requires ffmpeg/ffprobe by path."
 
 [plain]
 source = "skip"

@@ -897,8 +897,9 @@ names = ["omarchy-screensaver"]
 reason = "Omarchy 4.6's native Wayland screensaver (Rust, github.com/omacom/omarchy-screensaver). Not in Fedora; built from source by omedora/packaging/copr/omarchy-screensaver.spec (vendored offline cargo, like tensaku) at /usr/lib/omarchy-screensaver/, the path omarchy-launch-screensaver execs."
 
 [omarchy-themes-intros]
-source = "skip"
-reason = "TODO(copr): boot-intro and theme intro clips, split out of the omarchy package in 4.6; needs a COPR spec (data only)."
+source = "dnf"
+names = ["omarchy-themes-intros"]
+reason = "Theme intro videos, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-intros). Noarch data built by omedora/packaging/copr/omarchy-themes-intros.spec into /usr/share/omarchy/themes/<theme>/backgrounds/intros, where omarchy-theme-set looks."
 
 [omarchy-themes-loops]
 source = "skip"

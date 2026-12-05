@@ -79,6 +79,17 @@ XR (now upstream-packaged), brand-specific hardware probes, gaming, commercial
 services, non-Hermes agents. Last pass touched 162 files; expect the set to shrink
 because 4.6 packaged more of it.
 
+### Phase 4 — re-assert the prune (done)
+132 files dropped (gaming 20, services 11 + 4 launchers, ai-desktop 7, brand hw
+34, XR 41 + session/desktop/spec extras) and 27 touched: menu rows (35), the
+OpenClaw migration guard, the recover-internal-monitor unit and its three lists,
+build-repo.sh spec order, CI spec guards, 17 `run_logged` lines and 13 logging
+cases. **The AI CLI row is kept whole** — opencode and friends install per-user
+through mise (user decision), so only the desktop AI pieces went.
+`default/hypr/nvidia.lua` is kept: the Hyprland config sources it
+unconditionally. Full shell suite vs a baseline worktree of phase 3: 30 failing
+files before, 30 after, same set — the residue is 4.6-versus-port debt for phase 7.
+
 ### Phase 5 — packaging
 Start from upstream's 73 specs, re-apply our two tidy-ups and `omarchy-speedtest`,
 then add `omarchy-themes-hurunagus` (82 stills, 92.8 MB, noarch, installs to

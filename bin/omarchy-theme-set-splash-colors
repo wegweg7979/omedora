@@ -6,6 +6,13 @@
 
 set -euo pipefail
 
+# omedora: Arch-only. Fedora keeps Plymouth and GDM, so there is no Omarchy boot
+# splash, login screen or shutdown icon to color, and no prompt for root on
+# every theme switch. The body below is byte-identical to upstream.
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+  exit 0
+fi
+
 # Whenever this runs as root -- invoked directly through the passwordless
 # sudoers rule, or re-execed by require_root below -- pin PATH to trusted system
 # directories, so a dev link's checkout bin/ never supplies a tool to root.

@@ -21,8 +21,8 @@ for file in \
   assert_file_exists "$file exists" "$COPR/$file"
 done
 
-grep -qE '^Version:[[:space:]]+0\.56\.2$' "$COPR/hyprland.spec" \
-  && pass "stable Hyprland is 0.56.2" || fail "stable Hyprland is 0.56.2"
+grep -qE '^Version:[[:space:]]+0\.57\.2$' "$COPR/hyprland.spec" \
+  && pass "stable Hyprland is 0.57.2" || fail "stable Hyprland is 0.57.2"
 grep -qE '^%global commit 0af4a4fa202d59ed2fc66fca94f9acfd35509a2f$' "$HYPXR" \
   && pass "HypXRland current branch tip is pinned" || fail "HypXRland current branch tip is pinned"
 grep -qE '^%global snapshot 20261119\.1$' "$HYPXR" \

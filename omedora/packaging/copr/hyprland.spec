@@ -1,9 +1,10 @@
 # hyprland.spec — the Hyprland dynamic tiling Wayland compositor (omedora).
 #
 # The compositor itself. Built from the upstream release SOURCE tarball
-# (source-vX.Y.Z.tar.gz), which bundles the udis86 + hyprland-protocols
-# subprojects, so no separate submodule fetch is needed (unlike solopasha's
-# -git spec). Adapted from solopasha/hyprlandRPM (its non-git release path).
+# (source-vX.Y.Z.tar.gz), which bundles the udis86 subproject, so no separate
+# submodule fetch is needed (unlike solopasha's -git spec). Since 0.57,
+# hyprland-protocols is no longer bundled: it is BuildRequired from our
+# hyprland-protocols.spec. Adapted from solopasha/hyprlandRPM (its non-git release path).
 # omedora conventions: pinned Version, explicit Release + changelog.
 #
 # Built from omedora's own COPR — no third-party COPRs. BuildRequires the
@@ -21,12 +22,11 @@
 %global lua_version 5.5.0
 
 Name:           hyprland
-Version:        0.56.2
-Release:        2%{?dist}
+Version:        0.57.2
+Release:        1%{?dist}
 Summary:        Dynamic tiling Wayland compositor that doesn't sacrifice on its looks
 
 # hyprland: BSD-3-Clause
-# subprojects/hyprland-protocols: BSD-3-Clause
 # subprojects/udis86: BSD-2-Clause
 # bundled protocol XML: HPND-sell-variant / LGPL-2.1-or-later
 # bundled Lua 5.5 (statically linked): MIT
@@ -56,17 +56,18 @@ BuildRequires:  ninja-build
 # Without it CMake FetchContent-clones glaze — fatal in an offline build root.
 BuildRequires:  glaze-static
 BuildRequires:  glslang-devel
-BuildRequires:  pkgconfig(aquamarine) >= 0.15.1
+BuildRequires:  pkgconfig(aquamarine) >= 0.16.0
 BuildRequires:  pkgconfig(cairo)
 BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(gbm)
 BuildRequires:  pkgconfig(gio-2.0)
 BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(hwdata)
-BuildRequires:  pkgconfig(hyprcursor) >= 0.1.13
-BuildRequires:  pkgconfig(hyprgraphics) >= 0.5.1
+BuildRequires:  pkgconfig(hyprcursor) >= 0.1.14
+BuildRequires:  pkgconfig(hyprgraphics) >= 0.7.0
+BuildRequires:  pkgconfig(hyprland-protocols) >= 0.8.0
 BuildRequires:  pkgconfig(hyprlang) >= 0.6.8
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.0
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(hyprwire)
 BuildRequires:  pkgconfig(hyprwayland-scanner) >= 0.4.6
 BuildRequires:  cmake(hyprwayland-scanner) >= 0.4.6
@@ -82,11 +83,13 @@ BuildRequires:  pkgconfig(libudev)
 # 0.55.x added these: muparser (expression eval) + lcms2 (color management).
 BuildRequires:  pkgconfig(muparser)
 BuildRequires:  pkgconfig(lcms2)
+BuildRequires:  pkgconfig(libcanberra)
 BuildRequires:  pkgconfig(pango)
 BuildRequires:  pkgconfig(pangocairo)
 BuildRequires:  pkgconfig(pixman-1)
 BuildRequires:  pkgconfig(re2)
 BuildRequires:  pkgconfig(systemd)
+BuildRequires:  systemd-rpm-macros
 BuildRequires:  pkgconfig(tomlplusplus)
 BuildRequires:  pkgconfig(uuid)
 BuildRequires:  pkgconfig(wayland-client)
@@ -160,11 +163,11 @@ Summary:        Hyprland compositor binaries (no wayland-session entry)
 # Requires: hyprland-bin instead of a specific package name.
 Provides:       hyprland-bin = %{version}-%{release}
 Requires:       xorg-x11-server-Xwayland%{?_isa}
-Requires:       aquamarine%{?_isa} >= 0.9.3
+Requires:       aquamarine%{?_isa} >= 0.16.0
 Requires:       hyprcursor%{?_isa} >= 0.1.7
-Requires:       hyprgraphics%{?_isa} >= 0.5.1
+Requires:       hyprgraphics%{?_isa} >= 0.7.0
 Requires:       hyprlang%{?_isa} >= 0.6.7
-Requires:       hyprutils%{?_isa} >= 0.14.0
+Requires:       hyprutils%{?_isa} >= 0.14.4
 # Used in the default configuration / for a working graphical session.
 # NOTE: deliberately NO `Recommends: hyprland-uwsm` here — the base must not
 # pull the visible uwsm session entry (omedora ships hyprland-omedora instead).
@@ -239,6 +242,11 @@ export GIT_DIRTY=""
 %install
 %cmake_install
 install -Dpm644 %{SOURCE1} -t %{buildroot}%{macrosdir}
+# 0.57 installs hyprland-session.target to ${CMAKE_INSTALL_LIBDIR}/systemd/user,
+# which is lib64 on Fedora; systemd only reads user units from %%{_userunitdir}.
+install -d %{buildroot}%{_userunitdir}
+mv %{buildroot}%{_libdir}/systemd/user/hyprland-session.target %{buildroot}%{_userunitdir}/
+rmdir %{buildroot}%{_libdir}/systemd/user %{buildroot}%{_libdir}/systemd
 
 # The full / discoverable package: ONLY the plain visible session entry. The
 # compositor itself comes via Requires: hyprland-no-session.
@@ -258,6 +266,9 @@ install -Dpm644 %{SOURCE1} -t %{buildroot}%{macrosdir}
 # assets; all of them are owned here, so no %%files change was needed.
 %{_datadir}/hypr/
 %{_datadir}/xdg-desktop-portal/hyprland-portals.conf
+# Started by Hyprland itself only outside a systemd unit (MANAGERPID unset);
+# under uwsm, as on Omedora, the compositor's own unit is used instead.
+%{_userunitdir}/hyprland-session.target
 %{_mandir}/man1/hyprctl.1*
 %{_mandir}/man1/Hyprland.1*
 %{_datadir}/bash-completion/completions/hypr*
@@ -273,6 +284,21 @@ install -Dpm644 %{SOURCE1} -t %{buildroot}%{macrosdir}
 %{macrosdir}/macros.hyprland
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.57.2-1
+- Update to Hyprland 0.57.2, the version Omarchy 4.6 stable ships (stock
+  upstream: Omarchy's patched build adds misc:startup_hold_layer and
+  cursor:hide_at_startup, which Omarchy's config only sets when present).
+- Built against aquamarine 0.16.0 (libaquamarine.so.15), hyprgraphics 0.7.0
+  (SONAME 6), hyprcursor 0.1.14 and hyprutils 0.14.4 (upstream minimum
+  0.14.3), rebuilt in the same wave.
+- hyprland-protocols is no longer bundled in the source tarball and is now
+  REQUIRED via pkg-config (>= 0.8.0): BuildRequire it.
+- New BuildRequires: pkgconfig(libcanberra).
+- Ship the new hyprland-session.target in the user unit dir (upstream
+  installs it under the libdir).
+- hyprctl no longer installs shell completions; hyprpm's still match the
+  completion globs.
+
 * Wed Nov 18 2026 omedora <noreply@omedora> - 0.56.2-2
 - Rebuild against aquamarine 0.15.1 (libaquamarine.so.14) and hyprutils
   0.14.2, the versions Omarchy stable ships.

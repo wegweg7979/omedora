@@ -1,5 +1,9 @@
 echo "Show the disk unlock prompt on the Acer Aspire 16 AI (A16-11M, Snapdragon X)"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/acer/fix-acer-aspire-16-ai-boot.sh.
 rebuild_marker="${OMARCHY_LIMINE_REBUILD_MARKER:-/var/lib/omarchy/migrations/1794526429}"
 

@@ -1,5 +1,9 @@
 echo "Keep balanced power profile on balance_performance when on battery"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 dropin=/etc/tmpfiles.d/omarchy-power-profiles.conf
 state_file=/var/lib/power-profiles-daemon/state.ini
 

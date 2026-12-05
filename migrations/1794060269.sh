@@ -1,5 +1,9 @@
 echo "Quiet the efivarfs mount error Snapdragon laptops print at boot"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/qualcomm/initramfs.sh. The boot image picks the hook up
 # the next time it is rebuilt, which every kernel update does; the message is
 # harmless until then, so this does not rebuild it now.

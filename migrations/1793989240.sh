@@ -1,5 +1,9 @@
 echo "Keep the Snapdragon device tree list current when a kernel update brings new trees"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/qualcomm/dtb-uki.sh. Installs made before it list the
 # trees their first kernel had, so a later kernel's new or renamed tree never
 # reaches the boot image and a machine whose hardware IDs moved to it boots

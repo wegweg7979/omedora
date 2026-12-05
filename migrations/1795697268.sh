@@ -1,5 +1,9 @@
 echo "Enable speaker tuning for the Flower Sakura (FRANQE0006)"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 sku=$(cat /sys/class/dmi/id/product_sku 2>/dev/null || true)
 if [[ ${sku,,} != "franqe0006" ]]; then
   exit 0

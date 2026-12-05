@@ -1,5 +1,9 @@
 echo "Disable Limine snapshot sync when Limine is not the active boot loader"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # Earlier installs enabled limine-snapper-sync.service on every non-systemd-boot
 # machine, including GRUB-booted Apple Silicon Macs that carry Limine's packages
 # from omarchy-mac-boot without having activated Limine. On those Macs, creating

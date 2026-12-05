@@ -1,5 +1,9 @@
 echo "Make the ASUS Zenbook A16 keyboard's top row send media keys by default"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # hid-asus set the A16 back to F1-F12 at every boot, whatever Fn+Esc was last
 # set to. New installs start every such keyboard on the media keys; see
 # install/hardware/fix-fkeys.sh. hid-asus loads from the A16's initramfs, so the

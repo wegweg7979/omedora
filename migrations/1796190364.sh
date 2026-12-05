@@ -1,5 +1,9 @@
 echo "Enable Bluetooth device privacy so Xbox controllers keep their pairing"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # Xbox controller support installed before the installer set this up leaves
 # BLE controllers flashing after pairing. Controllers paired before the change
 # must be forgotten and paired again to pick up the identity key. Only where

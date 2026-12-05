@@ -1,5 +1,9 @@
 echo "Switch NVIDIA 580xx machines on linux-omarchy from DKMS to prebuilt modules"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # linux-omarchy-nvidia-580xx ships the modules built and signed with each
 # kernel, so kernel updates no longer compile them through DKMS. It only
 # covers linux-omarchy, so a machine with another kernel installed stays on

@@ -1,5 +1,9 @@
 echo "Install OpenRazer on Razer laptops so the keyboard lighting follows the theme"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 omarchy-hw-razer && omarchy-pkg-present linux-omarchy || exit 0
 
 # The modules only install next to the kernel they were built with.

@@ -1,5 +1,9 @@
 echo "Cap NVMe APST wake latency"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 nvme_rule=/etc/udev/rules.d/60-omarchy-nvme-tuning.rules
 
 if [[ ! -r $nvme_rule ]]; then

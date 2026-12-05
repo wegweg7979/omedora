@@ -1,5 +1,8 @@
 echo "Turn off herdr's own update check, since pacman updates herdr"
 
+# omedora: skipped on Fedora — it hands browser and app updates to pacman, which Fedora doesn't have.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 config="$HOME/.config/herdr/config.toml"
 
 [[ -f $config ]] || exit 0

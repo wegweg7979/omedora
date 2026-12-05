@@ -1,5 +1,9 @@
 echo "Set up the Surface Laptop 7 15\" on installs made before its board setup"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/microsoft/surface-laptop-7.sh. It loads the panel and
 # keyboard drivers early and installs microsoft-surface-snapdragon-addresses
 # and iptsd, then the boot image is rebuilt to pick up the drivers. Rerunning

@@ -1,5 +1,9 @@
 echo "Turn off suspend on the ASUS Zenbook A16 (UX3607OA) until it sleeps reliably"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/asus/fix-asus-zenbook-a16-boot.sh. Rerunning the leaf
 # rewrites its initramfs and command line files with the same content they
 # already have, so no boot image rebuild is needed.

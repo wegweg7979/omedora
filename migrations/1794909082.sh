@@ -1,5 +1,9 @@
 echo "Show the Samsung Galaxy Book4 Edge 14's disk unlock prompt and add its keyboard and Bluetooth support"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/samsung/galaxy-book4-edge-14.sh. The initramfs hook and
 # the kernel command line are in the boot image, so they take a rebuild. The
 # marker records the rebuild as owed before the setup runs, so a retry rebuilds

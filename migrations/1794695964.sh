@@ -1,5 +1,9 @@
 echo "Show the disk unlock prompt on the ASUS Vivobook S 16 (S3607QA, Snapdragon X)"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/asus/fix-asus-vivobook-s16-boot.sh.
 rebuild_marker="${OMARCHY_LIMINE_REBUILD_MARKER:-/var/lib/omarchy/migrations/1794695964}"
 

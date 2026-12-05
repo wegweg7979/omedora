@@ -1,5 +1,9 @@
 echo "Put the MacBookPro16,1's panel on the Intel GPU at boot to avoid a hang after login"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/apple/fix-mbp16-1-gpu-order.sh. The kernel parameter,
 # the initramfs modules and the softdep only take effect together once the boot
 # image is rebuilt, so the done marker goes down after the rebuild: a failed

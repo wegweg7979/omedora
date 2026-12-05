@@ -1,5 +1,9 @@
 echo "Leave Turing's NVIDIA firmware out of the N1x initramfs"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/n1x.sh, which writes the same drop-in for new installs.
 # Only where the GPU drives the panel, which early-loads the NVIDIA modules.
 # The next initramfs rebuild picks it up.

@@ -71,6 +71,29 @@ for f in "$MIGRATIONS_DIR"/*.sh; do
 done
 (( checked > 0 )) || fail "no migrations scanned (glob failed?)"
 
+# --- static lint: exit 75 waits only on what Fedora ships --------------------
+# omarchy-migrate treats exit 75 as "waiting for a package": the migration stays
+# pending AND holds back every later one. A wait for a file omedora-settings or
+# omedora never installs therefore stalls the whole queue on Fedora forever.
+# Every ungated migration that can exit 75 must say here what it waits for and
+# that Fedora provides it.
+declare -A REVIEWED_WAITS
+REVIEWED_WAITS["1791382872.sh"]='waits for /etc/mise/conf.d/omarchy-tools.toml, which omedora-settings installs.'
+REVIEWED_WAITS["1792504295.sh"]='waits only while the system mise tools list is non-empty and lacks qwen; 4.6 declares no tools, so the list is empty and it exits 0.'
+REVIEWED_WAITS["1795692660.sh"]='waits for omarchy-clock-resync.service and .timer in /usr/lib/systemd/user, which omedora-settings installs.'
+REVIEWED_WAITS["1796163594.sh"]='waits for $OMARCHY_PATH/config/cliamp/config.toml, shipped with config/ by omedora-settings; runs only when cliamp is installed.'
+for f in "$MIGRATIONS_DIR"/*.sh; do
+  base=$(basename "$f")
+  grep -vE '^[[:space:]]*#' "$f" | grep -qE '(^|[^0-9])exit 75([^0-9]|$)' || continue
+  if is_gated "$f"; then
+    pass "$base: can wait (exit 75) but is Fedora-gated"
+  elif [[ -n ${REVIEWED_WAITS[$base]:-} ]]; then
+    pass "$base: waits on something Fedora ships (${REVIEWED_WAITS[$base]})"
+  else
+    fail "$base: can exit 75 on Fedora, which holds back every later migration. Gate it, or add it to REVIEWED_WAITS once omedora ships what it waits for."
+  fi
+done
+
 # --- runtime: the known Arch-only migrations no-op cleanly on Fedora ---------
 # Stub the Arch tooling to FAIL (as it is absent on Fedora) and confirm each
 # gated migration still exits 0 without invoking any of it.

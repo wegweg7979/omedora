@@ -1,5 +1,9 @@
 echo "Boot the LCD Surface Pro 11 (Snapdragon X Plus) on its own device tree"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/microsoft/surface-pro-11.sh. Installs made before it
 # told the models apart pinned the OLED model's tree on the LCD model too, so
 # its brightness never changed and six of its ten cores had no cpufreq.

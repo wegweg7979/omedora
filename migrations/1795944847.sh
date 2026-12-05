@@ -1,5 +1,9 @@
 echo "Tune kernel VM, split-lock, THP, and network defaults for desktop responsiveness"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 sysctl_dropin=/etc/sysctl.d/99-omarchy-desktop.conf
 thp_dropin=/etc/tmpfiles.d/omarchy-thp.conf
 

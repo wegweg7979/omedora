@@ -1,5 +1,9 @@
 echo "Give the Acer Aspire 16 AI (A16-11M) working speakers and microphones"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/acer/fix-acer-aspire-16-ai-speakers.sh. The sound card
 # comes with linux-omarchy-dtbs' Aspire 16 AI tree, so it comes up from the
 # next boot. Migrations run once per user, so a later user finds the package

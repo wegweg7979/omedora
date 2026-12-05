@@ -1,5 +1,9 @@
 echo "Boot the LCD IdeaPad Slim 5x on its own device tree"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/lenovo/ideapad-slim-5x.sh. Installs made before it told
 # the models apart boot the LCD model on the OLED tree, so its brightness
 # never changes.

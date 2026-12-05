@@ -88,7 +88,7 @@ for f in "$MIGRATIONS_DIR"/*.sh; do
   grep -vE '^[[:space:]]*#' "$f" | grep -qE '(^|[^0-9])exit 75([^0-9]|$)' || continue
   # Stricter than is_gated: a Fedora-only migration ("fedora" ]] || exit 0)
   # still runs, and waits, on Fedora.
-  if grep -Eq '"fedora" \]\] && exit 0' "$f"; then
+  if grep -Eq '[[:space:]]*"?fedora\*?"?[[:space:]]*\]\] && exit 0' "$f"; then
     pass "$base: can wait (exit 75) but is skipped on Fedora"
   elif [[ -n ${REVIEWED_WAITS[$base]:-} ]]; then
     pass "$base: waits on something Fedora ships (${REVIEWED_WAITS[$base]})"

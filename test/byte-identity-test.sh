@@ -241,6 +241,137 @@ CARRIED["test/shell.d/bluetooth-test.sh"]='tests for the Bluetooth rename / frie
 #  file name so its run history and status badge stay continuous.
 CARRIED[".github/workflows/test.yml"]='Omedora CI replaces upstream release-VM test workflow (needs omacom Namespace runners and release images)'
 
+# Files the fork PRUNES: removed on purpose, so every upstream line shows as a
+# deletion. Exempt because the whole file is gone, not because a deletion went
+# unreviewed - this list IS the review. Kept explicit so one more dropped file
+# still trips the audit.
+PRUNED=(
+  'bin/omarchy-games-retro-cores'
+  'bin/omarchy-games-retro-install'
+  'bin/omarchy-hw-asus-expertbook-b9406'
+  'bin/omarchy-hw-asus-rog'
+  'bin/omarchy-hw-asus-zenbook-ux5406aa'
+  'bin/omarchy-hw-dell-xps-haptic-touchpad'
+  'bin/omarchy-hw-dell-xps-oled'
+  'bin/omarchy-hw-framework16'
+  'bin/omarchy-hw-hybrid-gpu'
+  'bin/omarchy-hw-intel-ptl'
+  'bin/omarchy-hw-nvidia'
+  'bin/omarchy-hw-nvidia-gsp'
+  'bin/omarchy-hw-nvidia-without-gsp'
+  'bin/omarchy-hw-recover-internal-monitor'
+  'bin/omarchy-hw-surface'
+  'bin/omarchy-install-ai-chatgpt'
+  'bin/omarchy-install-ai-openclaw'
+  'bin/omarchy-install-gaming-battlenet'
+  'bin/omarchy-install-gaming-geforce-now'
+  'bin/omarchy-install-gaming-gpu-lib32'
+  'bin/omarchy-install-gaming-heroic'
+  'bin/omarchy-install-gaming-lutris'
+  'bin/omarchy-install-gaming-retroarch'
+  'bin/omarchy-install-gaming-steam'
+  'bin/omarchy-install-gaming-xbox-cloud'
+  'bin/omarchy-install-gaming-xbox-controllers'
+  'bin/omarchy-install-openclaw-cli'
+  'bin/omarchy-install-service-1password'
+  'bin/omarchy-install-service-dropbox'
+  'bin/omarchy-install-service-nordvpn'
+  'bin/omarchy-install-service-once'
+  'bin/omarchy-install-service-signal'
+  'bin/omarchy-install-service-sunshine'
+  'bin/omarchy-install-service-tailscale'
+  'bin/omarchy-launch-1password'
+  'bin/omarchy-launch-battlenet'
+  'bin/omarchy-launch-openclaw'
+  'bin/omarchy-launch-signal'
+  'bin/omarchy-launch-spotify'
+  'bin/omarchy-openclaw-onboard'
+  'bin/omarchy-remove-ai-openclaw'
+  'bin/omarchy-remove-gaming-battlenet'
+  'bin/omarchy-remove-gaming-geforce-now'
+  'bin/omarchy-remove-gaming-heroic'
+  'bin/omarchy-remove-gaming-lutris'
+  'bin/omarchy-remove-gaming-minecraft'
+  'bin/omarchy-remove-gaming-retroarch'
+  'bin/omarchy-remove-gaming-steam'
+  'bin/omarchy-remove-gaming-xbox-cloud'
+  'bin/omarchy-remove-gaming-xbox-controllers'
+  'bin/omarchy-remove-service-1password'
+  'bin/omarchy-remove-service-dropbox'
+  'bin/omarchy-remove-service-sunshine'
+  'bin/omarchy-remove-service-tailscale'
+  'default/applications/battlenet.desktop'
+  'default/systemd/user/omarchy-recover-internal-monitor.service'
+  'install/hardware/apple/fix-brcmfmac-supplicant.sh'
+  'install/hardware/apple/fix-spi-keyboard.sh'
+  'install/hardware/apple/fix-suspend-nvme.sh'
+  'install/hardware/apple/fix-t2.sh'
+  'install/hardware/asus-rog.sh'
+  'install/hardware/asus/fix-asus-ptl-b9406-display.sh'
+  'install/hardware/asus/fix-asus-ptl-b9406-touchpad.sh'
+  'install/hardware/asus/fix-asus-ptl-display-backlight.sh'
+  'install/hardware/asus/fix-z13-touchpad.sh'
+  'install/hardware/dell-xps-touchpad-haptics.sh'
+  'install/hardware/fix-surface-keyboard.sh'
+  'install/hardware/framework/qmk-hid.sh'
+  'install/hardware/framework16.sh'
+  'install/hardware/intel/fred.sh'
+  'install/hardware/lenovo/fix-yoga-pro7-bass-speakers.sh'
+  'install/hardware/nvidia.sh'
+  'install/hardware/surface.sh'
+  'install/user/hardware/asus/fix-audio-mixer.sh'
+  'install/user/hardware/asus/fix-mic.sh'
+  'install/user/hardware/dell/xps13-text-scaling.sh'
+  'install/user/hardware/framework/fix-f13-amd-audio-input.sh'
+  'test/shell.d/xbox-controllers-install-test.sh'
+  'test/shell.d/xbox-controllers-remove-test.sh'
+)
+
+is_pruned() {
+  local f=$1 g
+  for g in "${PRUNED[@]}"; do
+    [[ $f == "$g" ]] && return 0
+  done
+  return 1
+}
+
+# Files kept but deliberately DIFFERENT in a way that removes upstream lines,
+# grouped by divergence class. Globs allowed: the reason covers every match.
+declare -A FORK_DIVERGENCE
+FORK_DIVERGENCE["test/shell.d/hw-platform-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/i18n-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/menu-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/pacman-templates-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/pkg-drop-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/platform-app-hooks-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/provision-user-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["test/shell.d/theme-staging-test.sh"]="fork edit: this test contract changed with the port (distro token pin, pruned rows, 4.6 screensaver, inline skill descriptions)"
+FORK_DIVERGENCE["default/i18n/*/cli.json"]="the 12 cli catalog keys of pruned features (gaming, services, nordvpn, openclaw) are dropped from every language"
+FORK_DIVERGENCE["default/i18n/en/menu.json"]="the 35 menu catalog ids of the pruned rows are dropped; update.omarchy is relabelled Omedora"
+FORK_DIVERGENCE["default/omarchy/omarchy-menu.jsonc"]="the 35 menu rows of pruned features are dropped (gaming, services, ChatGPT/OpenClaw desktop, hybrid-GPU and Dell-haptic hardware rows)"
+FORK_DIVERGENCE["icon.txt"]="the fork ASCII banner replaces the upstream one"
+FORK_DIVERGENCE[".greptile/files.json"]="two pruned installer paths dropped from the repo file list"
+FORK_DIVERGENCE["bin/omarchy-default-agent"]="the OpenClaw arm is dropped (its installer is pruned)"
+FORK_DIVERGENCE["bin/omarchy-reinstall-configs"]="the Arch path call to omarchy-refresh-limine is dropped (limine is pruned)"
+FORK_DIVERGENCE["bin/omarchy-upgrade-to-quattro"]="the recover-internal-monitor unit enable call is dropped (unit pruned)"
+FORK_DIVERGENCE["etc/fastfetch/config.jsonc"]="the fork OS and OS-Age lines (Fedora + Omedora branding); the rest of the panel is 4.6"
+FORK_DIVERGENCE["install/hardware/all.sh"]="the run_logged lines of pruned hardware leaves"
+FORK_DIVERGENCE["install/hardware/all-fedora.sh"]="the qmk-hid run_logged line of a pruned leaf"
+FORK_DIVERGENCE["install/helpers/logging.sh"]="the logging cases of pruned hardware leaves"
+FORK_DIVERGENCE["install/user/all.sh"]="the run_logged lines of pruned user hardware leaves"
+FORK_DIVERGENCE["install/user/first-run/enable-user-units.sh"]="the pruned recover-internal-monitor unit"
+
+fork_divergence() {
+  local f=$1 k
+  for k in "${!FORK_DIVERGENCE[@]}"; do
+    if [[ $f == $k ]]; then
+      printf '%s\n' "${FORK_DIVERGENCE[$k]}"
+      return 0
+    fi
+  done
+  return 1
+}
+
 modified_upstream=()
 while IFS= read -r f; do
   [[ -n $f ]] || continue
@@ -269,6 +400,15 @@ allowed() {
 
 violations=0
 for f in "${modified_upstream[@]}"; do
+  if is_pruned "$f"; then
+    pass "$f: pruned by the fork (the file is gone on purpose; see the PRUNED list)"
+    continue
+  fi
+  if div=$(fork_divergence "$f"); then
+    n=$(deleted_lines "$f" | grep -c . || true)
+    pass "$f: fork divergence, $n upstream line(s) removed — $div"
+    continue
+  fi
   if [[ -n ${CARRIED[$f]:-} ]]; then
     n=$(deleted_lines "$f" | grep -c . || true)
     pass "$f: carried feature patch, $n deleted upstream line(s) — ${CARRIED[$f]}"

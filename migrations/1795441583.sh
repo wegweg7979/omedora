@@ -1,5 +1,9 @@
 echo "Pre-generate shutdown-ramfs after boot for faster shutdown"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # New installs enable this in install/config/enable-services.sh. Existing
 # installs wait until omarchy-settings delivers the timer unit.
 if [[ ! -f /etc/systemd/system/omarchy-shutdown-ramfs.timer ]]; then

@@ -1,5 +1,9 @@
 echo "Give the HP OmniBook 3 working speakers and microphones"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/hp/fix-hp-omnibook-3-speakers.sh. The sound card comes
 # with linux-omarchy-dtbs' OmniBook 3 tree, so it comes up from the next boot.
 # Migrations run once per user, so a later user finds the package installed

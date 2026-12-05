@@ -1,5 +1,9 @@
 echo "Switch machines on linux-omarchy from v4l2loopback-dkms to prebuilt linux-omarchy-v4l2loopback"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # linux-omarchy-v4l2loopback ships the v4l2loopback module built and signed
 # with each linux-omarchy kernel, so it loads under Secure Boot without MOK
 # enrollment and kernel updates no longer compile it via DKMS. It only covers

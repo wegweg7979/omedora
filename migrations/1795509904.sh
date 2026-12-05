@@ -1,5 +1,9 @@
 echo "Cap zram at 8 GiB with lzo-rle and prefer dropping page cache over swapping desktop apps"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # Wait until omarchy-settings delivers the updated vendor drop-in and sysctl file.
 zram_dropin=/usr/lib/systemd/zram-generator.conf.d/90-omarchy.conf
 if [[ ! -f $zram_dropin ]] || ! grep -q '^compression-algorithm = lzo-rle$' "$zram_dropin"; then

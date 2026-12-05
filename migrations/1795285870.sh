@@ -1,5 +1,9 @@
 echo "Stop horizontal-line display glitches on the HP ZBook Ultra G3a 16"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/hp/fix-hp-zbook-ultra-g3a-display.sh.
 rebuild_marker="${OMARCHY_LIMINE_REBUILD_MARKER:-/var/lib/omarchy/migrations/1795285870}"
 

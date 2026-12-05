@@ -1,5 +1,9 @@
 echo "Drop the Yaru icon theme, now that Files draws its own icons"
 
+# omedora: skipped on Fedora — it adds, swaps or removes Arch packages. On Fedora new base packages
+# arrive through omedora's managed set, and installed apps stay the user's.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # Only Yaru itself goes: removing its dependencies as well (pacman -s) would
 # take whatever arrived with it first. It stays where another package needs it.
 if pacman -Qttq yaru-icon-theme &>/dev/null; then

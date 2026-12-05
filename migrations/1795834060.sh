@@ -1,5 +1,9 @@
 echo "Replace Plymouth with the Omarchy boot splash, and SDDM with greetd's login screen"
 
+# omedora: skipped on Fedora — Fedora keeps Plymouth and GDM; Omarchy's boot splash, greetd login and
+# kmscon setup are Arch-only.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # omarchy-settings ships the splash, and the login screen greetd runs from
 # below, and can land after the omarchy package carrying this migration.
 if [[ ! -e /etc/initcpio/install/omarchy-splash ]]; then

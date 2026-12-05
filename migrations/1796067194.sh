@@ -1,5 +1,9 @@
 echo "Remove cpuidle.governor=teo from boot entries"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 defaults_conf=/etc/limine-entry-tool.d/omarchy-defaults.conf
 old_marker=/var/lib/omarchy/migrations/1795944906-boot
 rebuild_marker=/var/lib/omarchy/migrations/1796067194-boot

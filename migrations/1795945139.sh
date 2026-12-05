@@ -1,5 +1,8 @@
 echo "Switch Btrfs fstab mounts to noatime and compress=zstd:1"
 
+# omedora: skipped on Fedora — /etc/fstab and the filesystem layout belong to the Fedora install.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 [[ -r /etc/fstab ]] || exit 0
 fstab=$(readlink -f /etc/fstab)
 

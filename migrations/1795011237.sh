@@ -1,5 +1,9 @@
 echo "Return freed GPU memory to the system at once on GB10 machines"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/gb10/nvidia-memory-pools.sh. The nvidia module loads from
 # the boot image, which carries its options, so the image is rebuilt.
 rebuild_marker="${OMARCHY_LIMINE_REBUILD_MARKER:-/var/lib/omarchy/migrations/1795011237}"

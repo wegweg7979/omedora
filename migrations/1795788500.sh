@@ -1,5 +1,9 @@
 echo "Tune zram and reclaim for 8 GiB machines"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # 9 GiB catches 8 GiB machines (MemTotal ~7.3-7.9 GiB) while skipping sudo on
 # 12 GiB and larger machines.
 total_kib=$(awk '$1 == "MemTotal:" { print $2; exit }' /proc/meminfo 2>/dev/null)

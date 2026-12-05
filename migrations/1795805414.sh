@@ -1,5 +1,9 @@
 echo "Drop obsolete Dell XPS 13 DX13260 audio workarounds"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # Linux 7.2+ includes commit efd80de2de9d (snd_soc_sof_sdw sidecar amps quirk
 # for 1028:0e53) and linux-firmware-cirrus >= 20260910-2 ships the nine
 # 10280e54 Panther Lake speaker firmware aliases natively.

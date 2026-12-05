@@ -1,5 +1,9 @@
 echo "Set up the Surface Laptop 8 on installs made before its board setup"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/microsoft/surface-laptop8.sh. It loads the panel and
 # keyboard drivers early, installs microsoft-surface-laptop-8-support and copies
 # the USB4 router firmware from Windows, then the boot image is rebuilt to pick

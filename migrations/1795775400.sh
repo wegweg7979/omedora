@@ -1,5 +1,9 @@
 echo "Enable intel-lpmd dynamic WLT optimization on Meteor Lake laptops"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 if ! omarchy-hw-intel || ! omarchy-battery-present; then
   exit 0
 fi

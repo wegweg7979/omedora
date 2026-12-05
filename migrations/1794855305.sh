@@ -1,5 +1,9 @@
 echo "Let AMD GPUs map all of RAM but 8 GiB, not half"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See omarchy-apply-gpu-memory. The cap is a kernel option, so it takes a
 # boot image rebuild and applies from the next boot. A machine-wide marker,
 # written only after the rebuild, records that this one is done, so a retry

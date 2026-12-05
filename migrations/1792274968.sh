@@ -1,5 +1,9 @@
 echo "Install PipeWire's JACK and GStreamer plugins on ARM"
 
+# omedora: skipped on Fedora — it adds, swaps or removes Arch packages. On Fedora new base packages
+# arrive through omedora's managed set, and installed apps stay the user's.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # x86_64 gets pipewire-jack and gst-plugin-pipewire from the ISO
 # (install/omarchy-other.packages). ARM installs have no ISO, so they got
 # neither, and the first package that needs jack (obs-studio, ffmpeg, mpv,

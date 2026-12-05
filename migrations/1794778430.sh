@@ -1,5 +1,9 @@
 echo "Keep the Samsung Galaxy Book4 Edge 14 from sleeping the AOSS"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/samsung/galaxy-book4-edge-14.sh. The kernel command line
 # is in the boot image, so it takes a rebuild. The marker records the rebuild as
 # owed before the setup writes the drop-in, so a retry rebuilds even when the

@@ -1,5 +1,9 @@
 echo "Keep Papers and xdg-user-dirs through orphan cleanup"
 
+# omedora: skipped on Fedora — it adds, swaps or removes Arch packages. On Fedora new base packages
+# arrive through omedora's managed set, and installed apps stay the user's.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # 1794351944 and 1794393156 install these with omarchy-pkg-add, which leaves a
 # package that is already there marked as a dependency. Where xdg-user-dirs had
 # arrived with Nautilus, the same update's orphan cleanup removed it right after

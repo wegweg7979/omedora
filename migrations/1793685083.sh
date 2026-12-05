@@ -1,5 +1,9 @@
 echo "Switch NVIDIA machines on linux-omarchy from DKMS to prebuilt NVIDIA modules"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # linux-omarchy-nvidia-open ships the modules built with each kernel, so
 # kernel updates no longer compile them. It only covers linux-omarchy, so a
 # machine with another kernel installed (1789325478 kept the previous one for

@@ -1,5 +1,8 @@
 echo "Isolate local AI models in their own low-priority slice"
 
+# omedora: skipped on Fedora — omarchy-local-ai isn't packaged for Fedora.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 slice_unit=/etc/systemd/user/app-models.slice
 drop_in=/etc/systemd/user/omarchy-agent-local-model-.service.d/10-omarchy.conf
 if [[ ! -f $slice_unit || ! -f $drop_in ]]; then

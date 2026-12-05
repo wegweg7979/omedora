@@ -1,5 +1,9 @@
 echo "Disable NMI watchdog to save power"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 watchdog=/proc/sys/kernel/nmi_watchdog
 dropin=/etc/sysctl.d/99-omarchy-nmi-watchdog.conf
 

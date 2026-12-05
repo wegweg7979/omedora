@@ -1,5 +1,9 @@
 echo "Mark the T2 Mac t2bce_vhci initramfs module optional so other kernels build"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # Only linux-t2 ships t2bce, so a bare t2bce_vhci in MODULES fails the initramfs
 # build for linux-omarchy installed next to it and leaves that kernel's UKI stale.
 # The 4.5.0 installer then wrote zz-omarchy-kernel-modules.conf, which takes a

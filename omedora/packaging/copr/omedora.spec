@@ -60,7 +60,13 @@ Requires:       bash
 Requires:       jq
 Requires:       gum
 Requires:       python3
-Requires:       hyprland-no-session
+# The payload's Lua config and shell target this Hyprland release. The floor
+# moves the compositor in the same transaction as the payload, so a system whose
+# managed updater predates the 4.6 payload (and leaves installed RPMs alone)
+# still gets the Hyprland the new config is written for, plus the plugins and
+# HypXR builds pinned to it. test/hypxr-spec-test.sh keeps it at hyprland.spec's
+# Version.
+Requires:       hyprland-no-session >= 0.57.2
 Requires:       uwsm
 Requires:       quickshell
 Requires:       foot

@@ -1,13 +1,13 @@
 # aquamarine.spec — light Linux rendering/backend library for Hyprland (omedora).
 #
-# Hyprland's rendering backend. 0.15.1 (the version Omarchy stable ships)
-# exports libaquamarine.so.14, so hyprland, hypxrland and hyprtoolkit are
-# rebuilt with it in the same wave. Not in Fedora 44. Adapted from
-# solopasha/hyprlandRPM. omedora conventions: pinned Version, explicit Release +
-# changelog, soname via glob.
+# Hyprland's rendering backend. 0.16.0 (the version Omarchy 4.6 stable ships)
+# exports libaquamarine.so.15, so hyprland, hypxrland, hyprshare, hyprtoolkit
+# and the titlebars plugins are rebuilt with it in the same wave. Not in
+# Fedora 44. Adapted from solopasha/hyprlandRPM. omedora conventions: pinned
+# Version, explicit Release + changelog, soname via glob.
 
 Name:           aquamarine
-Version:        0.15.1
+Version:        0.16.0
 Release:        1%{?dist}
 Summary:        A very light linux rendering backend library
 
@@ -21,10 +21,12 @@ ExcludeArch:    %{ix86}
 BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  mesa-libEGL-devel
+# 0.16.0 links OpenGL::GLES3 (libGLESv2) instead of OpenGL::OpenGL.
+BuildRequires:  pkgconfig(glesv2)
 
 BuildRequires:  pkgconfig(gbm)
 BuildRequires:  pkgconfig(hwdata)
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.2
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(hyprwayland-scanner) >= 0.4.6
 BuildRequires:  pkgconfig(libdisplay-info)
 BuildRequires:  pkgconfig(libdrm)
@@ -65,6 +67,12 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.16.0-1
+- Update to aquamarine 0.16.0, the version Omarchy 4.6 stable ships.
+- SONAME 14 -> 15: hyprland, hypxrland, hyprshare, hyprtoolkit and both
+  titlebars plugins are rebuilt in the same wave.
+- Links OpenGL::GLES3 instead of OpenGL::OpenGL; BuildRequire GLES.
+
 * Wed Nov 18 2026 omedora <noreply@omedora> - 0.15.1-1
 - Update to aquamarine 0.15.1, the version Omarchy stable ships.
 - SONAME 13 -> 14: hyprland, hypxrland and hyprtoolkit are rebuilt in the

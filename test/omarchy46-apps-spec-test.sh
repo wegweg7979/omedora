@@ -30,6 +30,7 @@ apps=(
   'folio:^%\{_bindir\}/folio$:x86_64'
   'omaview:^%\{_bindir\}/omaview$:x86_64'
   'plain:^%\{_bindir\}/plain$:x86_64'
+  'cliamp:^%\{_bindir\}/cliamp$:x86_64'
   'qtengine:^%\{_qt6_plugindir\}/platformthemes/libqt6engine-plugin\.so$:x86_64'
   'omarchy-screensaver:^%\{_prefix\}/lib/omarchy-screensaver/omarchy-screensaver$:x86_64'
   'omarchy-themes-backgrounds:^%files -f files\.list$:noarch'

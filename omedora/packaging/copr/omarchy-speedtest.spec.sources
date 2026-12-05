@@ -1,9 +1,9 @@
 # omarchy-speedtest.spec.sources — SHA256 of each SourceN file in this spec.
 #
 # Source0  : GitHub archive of tag v0.2.4 (tarball basename is v0.2.4.tar.gz).
-# Source1  : prebuilt linux-amd64 release binary bundle.
+# Source1  : prebuilt linux-amd64 release bundle (flat archive, binary at root).
 #
 # Format: "<sha256hex>  <filename>" (two spaces, sha256sum -c compatible).
 
 af3cb0c1d7d37425082ac776a694c0e8d45ff1806ad3d144272320a4985b602c  v0.2.4.tar.gz
-abf098f2b2c9787b0c814887b7fbf78c71afbe2a59b098027a7b424ddbe0c124  omarchy-speedtest-0.2.4-linux-amd64.tar.gz
+89ad2ade1788155a40d07d080d10291832380bf2510bc732f056b34b0be830cb  omarchy-speedtest_0.2.4_linux_amd64.tar.gz

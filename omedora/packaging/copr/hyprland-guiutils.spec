@@ -10,7 +10,7 @@
 
 Name:           hyprland-guiutils
 Version:        0.2.2
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Hyprland's hyprtoolkit-based GUI utilities
 
 License:        BSD-3-Clause
@@ -64,6 +64,10 @@ hyprtoolkit Wayland-native toolkit. It is the successor to hyprland-qtutils.
 %{_bindir}/hyprland-update-screen
 
 %changelog
+* Sat Dec 05 2026 omedora <noreply@omedora> - 0.2.2-4
+- Rebuild for the Omarchy 4.6 wave: the first attempt raced the aquamarine 0.16
+  and hyprutils 0.14.4 builds in the same submission.
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0.2.2-3
 - Rebuild against hyprtoolkit 0.7.0 (SONAME 7).
 

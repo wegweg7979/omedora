@@ -66,11 +66,11 @@ case "$1" in
   copr)
     [[ ${UPDATE_FAIL_COPR:-0} != 1 ]]
     ;;
-  install|reinstall)
+  install|reinstall|do)
     if [[ " $* " == *" omedora-"* && -n ${UPDATE_INSTALLED_FILE:-} && ${UPDATE_NO_STATE_CHANGE:-0} != 1 ]]; then
       printf '%s\n' "${UPDATE_POST_INSTALLED:-}" >"$UPDATE_INSTALLED_FILE"
     fi
-    if [[ $1 == "install" && -n ${UPDATE_BASE_TO_MUTATE:-} && ! -e ${UPDATE_BASE_TO_MUTATE}.mutated ]]; then
+    if [[ ( $1 == "install" || $1 == "do" ) && -n ${UPDATE_BASE_TO_MUTATE:-} && ! -e ${UPDATE_BASE_TO_MUTATE}.mutated ]]; then
       printf 'new-base\n' >>"$UPDATE_BASE_TO_MUTATE"
       touch "${UPDATE_BASE_TO_MUTATE}.mutated"
     fi
@@ -83,7 +83,26 @@ stub pacman-key       'printf "pacman-key %s\n" "$*" >>"$MOCK_LOG"'
 stub yay              'printf "yay %s\n" "$*" >>"$MOCK_LOG"'
 stub paccache         'printf "paccache %s\n" "$*" >>"$MOCK_LOG"'
 stub systemctl        'printf "systemctl %s\n" "$*" >>"$MOCK_LOG"'
-stub rpm              'printf "rpm %s\n" "$*" >>"$MOCK_LOG"; [[ $1 == "-q" && ( $2 == "optional-rpm" || $2 == "unrelated-rpm" ) ]]'
+cat >"$SHIM/rpm" <<'EOF_RPM'
+#!/bin/bash
+printf 'rpm %s\n' "$*" >>"$MOCK_LOG"
+# `rpm -q --qf '%{NAME}\n' names...`: the updater's installed/missing split.
+if [[ $1 == "-q" && $2 == "--qf" ]]; then
+  shift 3
+  rc=0
+  for name in "$@"; do
+    if [[ " ${UPDATE_RPM_INSTALLED:-} " == *" $name "* ]]; then
+      printf '%s\n' "$name"
+    else
+      printf 'package %s is not installed\n' "$name"
+      rc=1
+    fi
+  done
+  exit $rc
+fi
+[[ $1 == "-q" && ( $2 == "optional-rpm" || $2 == "unrelated-rpm" ) ]]
+EOF_RPM
+chmod +x "$SHIM/rpm"
 stub omedora-snapshot 'printf "omedora-snapshot %s\n" "$*" >>"$MOCK_LOG"'
 stub omarchy-pkg-missing 'exit 1'
 stub gum              'exit 0'
@@ -135,17 +154,25 @@ run_fedora env \
   UPDATE_INSTALLED=$'omedora 2.0-1 test-omedora-4\nomedora-settings 2.0-1 test-omedora-4' \
   UPDATE_MANAGED_CANDIDATES=$'base-rpm\nnew-base\nbaseline-rpm\noptional-rpm' \
   UPDATE_BASE_TO_MUTATE="$UPDATE_BASE" \
+  UPDATE_RPM_INSTALLED="base-rpm optional-rpm" \
   bash "$ROOT/bin/omarchy-update-system-pkgs" >/dev/null
 assert_equals "managed update re-resolves after the core RPM transaction" \
-  "$(grep -c '^dnf install ' "$MOCK_LOG")" "2"
-first_managed_line=$(grep '^dnf install ' "$MOCK_LOG" | head -1)
-managed_line=$(grep '^dnf install ' "$MOCK_LOG" | tail -1)
+  "$(grep -c '^dnf do ' "$MOCK_LOG")" "2"
+first_managed_line=$(grep '^dnf do ' "$MOCK_LOG" | head -1)
+managed_line=$(grep '^dnf do ' "$MOCK_LOG" | tail -1)
 assert_output_lacks "new base package is absent before the payload refresh" \
   "$first_managed_line" "new-base"
 for package in base-rpm new-base baseline-rpm optional-rpm; do
   assert_output_contains "managed update includes $package" "$managed_line" "$package"
 done
 assert_output_lacks "managed update excludes an unrelated installed RPM" "$managed_line" "unrelated-rpm"
+# dnf5 `install` leaves an installed package where it is ("already installed"),
+# so installed managed RPMs must be upgrade actions; only missing ones install.
+assert_output_contains "installed managed RPMs are upgraded, missing ones installed, in one transaction" \
+  "$managed_line" "--action=upgrade base-rpm optional-rpm --action=install new-base baseline-rpm"
+grep -qE '^dnf install .*base-rpm' "$MOCK_LOG" \
+  && fail "no managed RPM goes through a plain dnf install (a no-op when installed)" \
+  || pass "no managed RPM goes through a plain dnf install (a no-op when installed)"
 assert_output_contains "managed update refreshes dnf metadata" "$managed_line" "--refresh"
 assert_output_contains "managed update avoids weak-dependency drift" "$managed_line" "--setopt=install_weak_deps=False"
 assert_output_contains "managed update enables the version-scoped COPR" \
@@ -308,7 +335,7 @@ else
   pass "second resolver pass fails closed"
 fi
 assert_equals "second resolver failure permits only the completed first transaction" \
-  "$(grep -c '^dnf install ' "$MOCK_LOG")" "1"
+  "$(grep -c '^dnf do ' "$MOCK_LOG")" "1"
 
 # Missing candidates and wrong core provenance must fail before dnf can accept
 # an installed stale package as "Nothing to do".
@@ -337,7 +364,7 @@ for scenario in missing-candidate wrong-provenance ambiguous-core; do
   else
     pass "$scenario fails closed"
   fi
-  grep -q '^dnf install ' "$MOCK_LOG" \
+  grep -qE '^dnf (install|do) ' "$MOCK_LOG" \
     && fail "$scenario reaches no install transaction" \
     || pass "$scenario reaches no install transaction"
   rm -f "$SECOND_FAIL_STATE"
@@ -391,7 +418,7 @@ assert_output_contains "locally newer core build is explicitly downgraded to sel
   "$(grep '^dnf install .*omedora-0:2.0-1.noarch' "$MOCK_LOG")" "--allow-downgrade"
 assert_equals "locally newer core does not remain installed" "$(cat "$CORE_STATE")" "$CORE_POST"
 
-broad_install=$(grep '^dnf install .*base-rpm' "$MOCK_LOG" | tail -1)
+broad_install=$(grep '^dnf do .*base-rpm' "$MOCK_LOG" | tail -1)
 assert_output_contains "broad managed transaction excludes omedora" "$broad_install" "--exclude=omedora"
 assert_output_contains "broad managed transaction excludes omedora-settings" "$broad_install" "--exclude=omedora-settings"
 assert_output_lacks "broad transaction contains no exact core package spec" "$broad_install" "omedora-0:"
@@ -460,7 +487,7 @@ if run_fedora env \
 else
   pass "unavailable version-scoped COPR fails closed"
 fi
-grep -q '^dnf install ' "$MOCK_LOG" \
+grep -qE '^dnf (install|do) ' "$MOCK_LOG" \
   && fail "COPR enable failure reaches no install transaction" \
   || pass "COPR enable failure reaches no install transaction"
 
@@ -476,7 +503,7 @@ if run_fedora env \
 else
   pass "candidate query failure fails closed"
 fi
-grep -q '^dnf install ' "$MOCK_LOG" \
+grep -qE '^dnf (install|do) ' "$MOCK_LOG" \
   && fail "candidate query failure reaches no install transaction" \
   || pass "candidate query failure reaches no install transaction"
 
@@ -507,7 +534,7 @@ unscoped=$(grep -vE '^sudo systemd-run --scope --quiet --collect dnf ' <<<"$sudo
 [[ -z $unscoped ]] \
   && pass "every dnf call runs as a PID 1 scope on a systemd-booted host" \
   || { printf '%s\n' "$unscoped" >&2; fail "every dnf call runs as a PID 1 scope on a systemd-booted host"; }
-for verb in "copr enable" "install --refresh" "repoquery --available"; do
+for verb in "copr enable" "install --refresh" "do --refresh" "repoquery --available"; do
   grep -qE "^sudo systemd-run --scope --quiet --collect dnf $verb" "$MOCK_LOG" \
     && pass "scoped dnf covers $verb" \
     || { cat "$MOCK_LOG" >&2; fail "scoped dnf covers $verb"; }

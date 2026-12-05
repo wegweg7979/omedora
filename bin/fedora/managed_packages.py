@@ -82,8 +82,8 @@ def main() -> int:
   base_set = set(base)
   managed = ["omedora", "omedora-settings"]
 
-  # Base targets are unconditional: `dnf install` both upgrades existing RPMs
-  # and installs packages added to the base list since the previous release.
+  # Base targets are unconditional: the updater upgrades the installed ones and
+  # installs packages added to the base list since the previous release.
   for package in base:
     managed.extend(rpm_names(package, package_map))
 

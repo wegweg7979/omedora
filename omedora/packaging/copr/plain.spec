@@ -15,7 +15,7 @@
 
 Name:           plain
 Version:        0.4.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Omarchy's text editor for config files
 
 License:        MIT
@@ -24,6 +24,11 @@ URL:            https://github.com/omacom/plain
 # GitHub's tag archive unpacks to plain-<version>/. build-local.sh (spectool -g)
 # fetches it and verifies it against plain.spec.sources.
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
+# Fedora: SELinux gives every file a security.selinux attribute, which plain
+# took as a reason to refuse its atomic (rename) save, so every save asked to
+# write in place and the save tests failed in COPR's SELinux builders. Ignore
+# just that attribute; the renamed-in copy gets its folder's default label.
+Patch0:         plain-ignore-selinux-label.patch
 
 # Compiled for x86_64 (the only arch omedora targets right now).
 ExclusiveArch:  x86_64
@@ -48,7 +53,7 @@ Plain is Omarchy's small text editor for config and text files, following the
 Omarchy theme.
 
 %prep
-%autosetup -n %{name}-%{version}
+%autosetup -n %{name}-%{version} -p1
 
 %build
 %set_build_flags
@@ -79,6 +84,10 @@ LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 ctest --output-on-failure
 %{_datadir}/applications/plain.desktop
 
 %changelog
+* Sat Dec 05 2026 omedora <noreply@omedora> - 0.4.2-2
+- Ignore the SELinux label when deciding whether a save can replace the file
+  by rename (plain-ignore-selinux-label.patch).
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0.4.2-1
 - Initial from-source (CMake/Qt6) build of plain (https://github.com/omacom/plain),
   Omarchy 4.6's default text editor. Mirrors upstream's ./bin/build and the

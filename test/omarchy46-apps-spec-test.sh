@@ -7,7 +7,7 @@
 #
 # For every spec:
 #   - spec + .sources exist, and .sources pins exactly Source0's basename
-#   - Release is 1%{?dist}, the arch is pinned (x86_64, or noarch for data), and
+#   - Release is <n>%{?dist}, the arch is pinned (x86_64, or noarch for data), and
 #     the top %changelog entry matches Version-Release
 #   - %files owns the path Omarchy invokes or reads
 #   - the Arch name maps to the package in fedora.toml as a dnf source (the
@@ -51,7 +51,8 @@ for entry in "${apps[@]}"; do
   ver=$(awk '/^Version:/ {print $2; exit}' "$file")
   rel=$(awk '/^Release:/ {print $2; exit}' "$file")
   assert_equals "$spec: Name matches the spec file" "$name" "$spec"
-  assert_equals "$spec: Release is 1%{?dist}" "$rel" '1%{?dist}'
+  [[ $rel =~ ^[1-9][0-9]*%\{\?dist\}$ ]] || fail "$spec: Release is <n>%{?dist} (got $rel)"
+  pass "$spec: Release is <n>%{?dist}"
   if [[ $arch == "noarch" ]]; then
     grep -qE '^BuildArch:[[:space:]]+noarch\b' "$file" \
       && pass "$spec: BuildArch noarch" || fail "$spec: BuildArch noarch"
@@ -70,7 +71,7 @@ for entry in "${apps[@]}"; do
     || fail "$spec: .sources holds a sha256"
 
   top=$(sed -n '/^%changelog/{n;p;q}' "$file")
-  assert_output_contains "$spec: top %changelog entry is $ver-1" "$top" "- $ver-1"
+  assert_output_contains "$spec: top %changelog entry is $ver-${rel%%%*}" "$top" "- $ver-${rel%%%*}"
 
   grep -qE "$owned" "$file" && pass "$spec: %files owns what Omarchy uses" \
     || fail "$spec: %files owns what Omarchy uses ($owned)"

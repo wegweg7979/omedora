@@ -276,8 +276,9 @@ source = "skip"
 reason = "37signals internal tool; not on Fedora. Out of omedora's portable scope."
 
 [cliamp]
-source = "skip"
-reason = "TUI audio mixer (AUR-only on Arch). Not on Fedora; revisit if user demand surfaces."
+source = "dnf"
+names = ["cliamp"]
+reason = "Omarchy 4.6's terminal music player (github.com/bjarneo/cliamp, Go): the dock pins it and SUPER+SHIFT+ALT+M opens it. Not in Fedora; built from source by omedora/packaging/copr/cliamp.spec (vendored Go modules)."
 
 # --- Arch-specific tools without a Fedora analog -------------------------
 

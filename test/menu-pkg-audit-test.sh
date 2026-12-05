@@ -80,7 +80,6 @@ SAME_ON_FEDORA = {
 # Ungated rows that install a skip-mapped package next to the ones that matter.
 PARTIAL_SKIPS = {
   ("install.preinstalls", "aether"): "bulk reinstall of the removable preinstalls; the rest install",
-  ("install.preinstalls", "cliamp"): "bulk reinstall of the removable preinstalls; the rest install",
   ("install.service.bitwarden", "bitwarden-cli"): "the Bitwarden desktop app installs from Flathub",
   ("install.gaming.lutris", "umu-launcher"): "Lutris runs without umu-launcher",
   ("install.gaming.steam", "lib32-nvidia-utils"): "NVIDIA lib32 userspace comes with the user's driver",

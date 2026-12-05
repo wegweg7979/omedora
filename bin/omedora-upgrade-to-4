@@ -181,7 +181,7 @@ v4_kept_packages=(
   lazygit lazydocker mise starship usage satty tensaku omacut omawrite omacalc
   omasnap owe hype monologue signed disktree
   qtengine qtengine-qt5 omaview omarchy-screensaver
-  omarchy-themes-backgrounds omarchy-themes-intros
+  omarchy-themes-backgrounds omarchy-themes-intros omarchy-themes-loops
   ttfx herdr
   gpu-screen-recorder
   hyprland-preview-share-picker

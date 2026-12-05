@@ -19,6 +19,13 @@
 # the machine's own session from an SSH one, and pkexec asks in the terminal
 # whenever the action wants a password.
 
+# omedora: Fedora has no curated polkit list and no pacman. The curated names
+# are Arch packages, which omarchy-pkg-add maps through fedora.toml as it does
+# every other name. The Arch path below is unchanged.
+case "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" in
+  fedora) exec "$(dirname -- "${BASH_SOURCE[0]}")/omarchy-pkg-add" "$@" ;;
+esac
+
 policy=/usr/share/polkit-1/actions/org.omarchy.pkg-add-curated.policy
 
 curated() {

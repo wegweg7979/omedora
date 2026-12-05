@@ -5,7 +5,7 @@
 # Version, explicit Release + changelog, soname via glob.
 
 Name:           hyprtoolkit
-Version:        0.6.0
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        A modern C++ Wayland-native GUI toolkit
 
@@ -21,14 +21,14 @@ BuildRequires:  cmake(hyprwayland-scanner) >= 0.4.6
 BuildRequires:  gcc-c++
 BuildRequires:  mesa-libEGL-devel
 BuildRequires:  ninja-build
-BuildRequires:  pkgconfig(aquamarine) >= 0.15.1
+BuildRequires:  pkgconfig(aquamarine) >= 0.16.0
 # New in 0.6.0.
 BuildRequires:  pkgconfig(absl_flat_hash_map)
 BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(gbm)
-BuildRequires:  pkgconfig(hyprgraphics) >= 0.5.1
+BuildRequires:  pkgconfig(hyprgraphics) >= 0.7.0
 BuildRequires:  pkgconfig(hyprlang) >= 0.6.8
-BuildRequires:  pkgconfig(hyprutils) >= 0.14.2
+BuildRequires:  pkgconfig(hyprutils) >= 0.14.4
 BuildRequires:  pkgconfig(iniparser)
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(pango)
@@ -72,6 +72,11 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Fri Dec 04 2026 omedora <noreply@omedora> - 0.7.0-1
+- Update to hyprtoolkit 0.7.0, the version Omarchy 4.6 stable ships
+  (SONAME 6 -> 7; hyprland-guiutils is rebuilt with it). Built against
+  aquamarine 0.16.0, hyprgraphics 0.7.0 and hyprutils 0.14.4.
+
 * Wed Nov 18 2026 omedora <noreply@omedora> - 0.6.0-1
 - Update to hyprtoolkit 0.6.0, the version Omarchy stable ships (SONAME
   5 -> 6; hyprland-guiutils is rebuilt with it). Built against aquamarine

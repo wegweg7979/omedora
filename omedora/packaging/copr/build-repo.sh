@@ -65,6 +65,13 @@ SPECS=(
   # Omarchy 4.5's removable omacom preinstalls (qmake6 like omacut) and
   # disktree, the dua-cli replacement (a release-binary repack like lazygit).
   hype.spec monologue.spec signed.spec disktree.spec
+  # Omarchy 4.6 additions: folio (Files, the file manager), omaview (the
+  # picture viewer and media player), plain (the text editor) and qtengine (the
+  # Qt platform theme envs.lua sets) are CMake/Qt6 builds with BuildRequires
+  # only; omarchy-screensaver is a vendored cargo build like tensaku; the three
+  # omarchy-themes-* packages are noarch data (theme stills, intros, loops).
+  # No intra-stack BuildRequires, so order is flexible.
+  qtengine.spec
   # ttfx is the native terminal-effects engine used by Quattro's screensaver
   # and first-run provisioner. Its Rust dependency set is vendored for COPR.
   ttfx.spec

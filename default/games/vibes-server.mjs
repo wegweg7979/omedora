@@ -232,6 +232,10 @@ const SUPPORTED_AGENTS = [
   { id: 'codex', label: 'Codex', bin: 'codex' },
   { id: 'opencode', label: 'OpenCode', bin: 'opencode' },
   { id: 'pi', label: 'Pi', bin: 'pi' },
+  // Omedora: Hermes is the agent this distro installs and defaults to
+  // (omarchy default agent hermes), so the Studio drives it over ACP instead of
+  // silently falling back to whichever agent happens to be first in this list.
+  { id: 'hermes', label: 'Hermes', bin: 'hermes' },
 ];
 const VALID_AGENT_IDS = new Set([...SUPPORTED_AGENTS.map(a => a.id), 'local']);
 
@@ -890,6 +894,13 @@ function buildAgentCommand(agent, prompt, sessionId, model) {
     args.push(prompt);
     return { cmd: 'opencode', args, env, format: 'opencode' };
   }
+  if (agent === 'hermes') {
+    // ACP over stdio: the protocol needs a handshake before the prompt, so the
+    // prompt and the session to resume travel in the spec and the reader below
+    // speaks it (see parseAcpLine). Model choice is Hermes' own configuration;
+    // ACP advertises a model list but has no typed setter for it.
+    return { cmd: 'hermes', args: ['acp'], env, format: 'hermes', acp: { prompt, sessionId: sessionId || '' } };
+  }
   if (agent === 'pi' || agent === 'local') {
     const args = ['--print', '--mode', 'json'];
     if (sessionId) args.push('--session', sessionId);
@@ -985,10 +996,113 @@ function formatCodexFileChange(changes) {
   return files.length > 1 ? `Updating ${files.length} files` : 'Updating game files';
 }
 
+// Omedora: Hermes speaks ACP (Agent Client Protocol) over stdio rather than
+// printing one JSON event per line, so it needs a small client: initialize,
+// session/new (or session/load to keep working on the same game), then
+// session/prompt, whose session/update notifications carry the same events the
+// other agents stream — text, thoughts and tool calls.
+function formatAcpToolStatus(update) {
+  const title = String(update?.title || '');
+  const tool = (title.split(':')[0] || title).trim();
+  const filePath = update?.locations?.[0]?.path || '';
+  return formatToolStatus(tool, filePath ? { path: filePath } : {});
+}
+
+function parseAcpLine(obj, ctx) {
+  const acp = ctx.acp;
+  if (!acp) return;
+
+  if (obj.method === 'session/update') {
+    // Replayed history arrives while session/load is in flight; showing it would
+    // repaint an old conversation as new output.
+    if (acp.suppress) return;
+    const u = obj.params?.update || {};
+    if (u.sessionUpdate === 'agent_message_chunk') {
+      const text = u.content?.text;
+      if (typeof text === 'string' && text) ctx.emitDelta(text);
+    } else if (u.sessionUpdate === 'agent_thought_chunk') {
+      const text = u.content?.text;
+      if (typeof text === 'string' && text) ctx.emitThinking(text);
+    } else if (u.sessionUpdate === 'tool_call') {
+      ctx.activity(u.toolCallId || formatAcpToolStatus(u), formatAcpToolStatus(u) || 'Working');
+    } else if (u.sessionUpdate === 'tool_call_update') {
+      const id = u.toolCallId || formatAcpToolStatus(u);
+      const state = u.status === 'completed' ? 'done' : (u.status === 'failed' || u.status === 'cancelled') ? 'error' : 'running';
+      ctx.activity(id, state === 'running' ? (formatAcpToolStatus(u) || 'Working') : '', { state });
+    }
+    return;
+  }
+
+  if (obj.method) {
+    // A server-to-client request. The Studio has no dialog for an edit approval,
+    // so answer it the way the other agents' bypass flags do: allow it.
+    if (obj.id === undefined) return;
+    const options = obj.params?.options || [];
+    const pick = options.find(o => String(o.kind || '').startsWith('allow')) || options[0];
+    acp.write({
+      jsonrpc: '2.0',
+      id: obj.id,
+      result: pick ? { outcome: { outcome: 'selected', optionId: pick.optionId } } : { outcome: { outcome: 'cancelled' } },
+    });
+    return;
+  }
+
+  if (obj.error) {
+    ctx.emitStatus(`Hermes: ${String(obj.error.message || 'request failed').slice(0, 120)}`);
+    return;
+  }
+
+  if (obj.id === 1) {
+    acp.write(acp.sessionId
+      ? { jsonrpc: '2.0', id: 2, method: 'session/load', params: { sessionId: acp.sessionId, cwd: acp.cwd, mcpServers: [] } }
+      : { jsonrpc: '2.0', id: 2, method: 'session/new', params: { cwd: acp.cwd, mcpServers: [] } });
+    return;
+  }
+
+  if (obj.id === 2 || obj.id === 4) {
+    acp.suppress = false;
+    // session/load answers with the session's models and modes and NO sessionId
+    // (the client supplied it); session/new answers with the id it made. A
+    // failed load answers null, and then a fresh session is the way forward.
+    const loaded = obj.id === 2 && Boolean(obj.result);
+    const sid = obj.result?.sessionId || (loaded ? acp.sessionId : '');
+    if (!sid) {
+      if (obj.id === 2 && acp.sessionId) {
+        acp.sessionId = '';
+        acp.write({ jsonrpc: '2.0', id: 4, method: 'session/new', params: { cwd: acp.cwd, mcpServers: [] } });
+        return;
+      }
+      ctx.emitStatus('Hermes could not start a session');
+      acp.proc?.kill();
+      return;
+    }
+    acp.sessionId = sid;
+    ctx.setSession(sid);
+    acp.write({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'session/prompt',
+      params: { sessionId: sid, prompt: [{ type: 'text', text: acp.prompt }] },
+    });
+    return;
+  }
+
+  if (obj.id === 3) {
+    ctx.finishActivities();
+    acp.done = true;
+    acp.proc?.kill();
+  }
+}
+
 function parseAgentLine(format, line, ctx) {
   let obj;
   try { obj = JSON.parse(line); } catch {
     if (line.trim()) ctx.emitDelta(line + '\n');
+    return;
+  }
+
+  if (format === 'hermes') {
+    parseAcpLine(obj, ctx);
     return;
   }
 
@@ -1227,7 +1341,12 @@ function startVibeTurn(targetKey, promptText, isNewGame, requestedAgent, request
   if (copied) broadcast({ type: 'games', games: listGames() });
 
   const launchAgentProc = spec => {
-    const proc = spawn(spec.cmd, spec.args, { cwd, env: spec.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(spec.cmd, spec.args, {
+      cwd,
+      env: spec.env,
+      detached: true,
+      stdio: [spec.acp ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+    });
     turn.proc = proc;
 
     let buf = '';
@@ -1337,7 +1456,32 @@ function startVibeTurn(targetKey, promptText, isNewGame, requestedAgent, request
       emitStatus(status) {
         if (status) broadcast({ type: 'agent:status', game: turn.game, status });
       },
+      acp: null,
     };
+
+    // ACP handshake (Hermes): the prompt is not an argv but a session/prompt
+    // request, so the client has to speak first.
+    if (spec.acp) {
+      const acp = {
+        prompt: spec.acp.prompt,
+        sessionId: spec.acp.sessionId || '',
+        cwd,
+        suppress: Boolean(spec.acp.sessionId),
+        done: false,
+        proc,
+        write(msg) {
+          if (!proc.stdin || proc.stdin.destroyed) return;
+          try { proc.stdin.write(JSON.stringify(msg) + '\n'); } catch {}
+        },
+      };
+      ctx.acp = acp;
+      acp.write({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'omarchy-game-vibes', version: '1' } },
+      });
+    }
 
     proc.stdout.on('data', chunk => {
       buf += chunk.toString('utf8');

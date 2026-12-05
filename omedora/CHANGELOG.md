@@ -4,6 +4,7 @@ Game Vibes, Omarchy 4.6's arcade and game studio, is ported onto the 4.5 line: `
 
 - port(games): Game Vibes arcade and studio from Omarchy 4.6
 - port(games): match any Chromium browser's app window class
+- port(games): drive Hermes in the Studio over ACP (`hermes acp`), with sessions resumed
 - port(agents): omarchy agent look page, searching the Chromium family for a browser
 - port(i18n): carry 4.6's three Game Vibes strings into all 50 locales
 - test(games): Game Vibes Studio isolation/hot-reload suite; 4.6's agent hook skips

@@ -61,6 +61,25 @@ EOF
 [[ $(omarchy-cmd-default-browser) == "brave-browser.desktop" ]] ||
   fail "default browser prefers the desktop-specific mimeapps.list"
 
+# The routing entry alone names no browser: it only hands links back to
+# omarchy-launch-browser. When the http line lists nothing else, the https
+# handler the same setting wrote is what names the browser.
+cat >"$XDG_CONFIG_HOME/hyprland-mimeapps.list" <<'EOF'
+[Default Applications]
+x-scheme-handler/http=omarchy-browser.desktop
+x-scheme-handler/https=omarchy-browser.desktop
+EOF
+cat >"$XDG_CONFIG_HOME/mimeapps.list" <<'EOF'
+[Default Applications]
+x-scheme-handler/http=omarchy-browser.desktop
+x-scheme-handler/https=brave-browser.desktop
+EOF
+
+[[ $(omarchy-cmd-default-browser) == "brave-browser.desktop" ]] ||
+  fail "default browser reads the https handler when the http line only routes links" "$(omarchy-cmd-default-browser)"
+
+pass "default browser reads the https handler when the http line only routes links"
+
 rm "$XDG_CONFIG_HOME/hyprland-mimeapps.list" "$XDG_CONFIG_HOME/mimeapps.list"
 cat >"$XDG_DATA_DIRS/applications/mimeapps.list" <<'EOF'
 [Default Applications]

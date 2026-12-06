@@ -230,6 +230,7 @@ CARRIED["shell/plugins/bar/Bar.qml"]='bar keyboard navigation: a focus ring over
 CARRIED["shell/Ui/PanelKeyCatcher.qml"]='XF86Back handling: up one menu level, close at root'
 CARRIED["shell/plugins/menu/MenuModel.js"]='menu search tolerates dictated punctuation and filler words; XF86Back handling; Fedora port: package guards resolve through pkg.py installed (fedoraPackageGuards); the upstream pacman snapshot is unchanged; omarchy-distro is a guard reader, read once for the menu distro gates'
 CARRIED["bin/omarchy-launch-about"]='branding: the logo is measured on its text, not on its SGR escapes — without it the About window opens at the theme default and the sheen never builds'
+CARRIED["bin/omarchy-cmd-default-browser"]='browser lookup reads the https handler when the http line names only omarchy-browser.desktop: the routing entry says where links go, not which browser opens them, so a list whose http handler is the router used to fall through to the Fedora firefox list and every web app died with "web apps need a Chromium-based browser"'
 CARRIED["shell/plugins/panels/bluetooth/Model.js"]='Bluetooth panel: rename a device, show its friendly name, match either name'
 CARRIED["shell/plugins/panels/bluetooth/Panel.qml"]='Bluetooth panel: rename a device, show its friendly name'
 CARRIED["test/shell.d/bluetooth-test.sh"]='tests for the Bluetooth rename / friendly-name feature'

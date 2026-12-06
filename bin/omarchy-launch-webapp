@@ -11,6 +11,14 @@ chromium* | google-chrome* | brave* | microsoft-edge* | opera* | vivaldi* | heli
 *) browsers=(google-chrome.desktop chromium.desktop) ;;
 esac
 
+# An image whose links default to a Firefox-family browser still ships the
+# Chromium engine web apps need, as Brave Origin. With Chrome and Chromium both
+# absent, that browser opens the web app instead of the notification below;
+# the loop that reads Exec= takes the first of these that is installed.
+if [[ ${browsers[*]} == "google-chrome.desktop chromium.desktop" ]]; then
+  browsers+=(brave-origin.desktop brave-browser.desktop)
+fi
+
 # Read Exec= from the same data dirs omarchy-cmd-default-browser searched, as
 # omarchy-launch-browser does, so a browser it resolved is one this can start.
 IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"

@@ -36,8 +36,8 @@ installed() {
   return 1
 }
 
-read_default_http() {
-  local file="$1" line section=0
+read_default_scheme() {
+  local file="$1" scheme="${2:-http}" line section=0
   REPLY=""
 
   while IFS= read -r line || [[ -n $line ]]; do
@@ -46,8 +46,8 @@ read_default_http() {
       section=1
     elif [[ $line == "["* ]]; then
       section=0
-    elif (( section )) && [[ $line == x-scheme-handler/http=* ]]; then
-      REPLY=${line#x-scheme-handler/http=}
+    elif (( section )) && [[ $line == "x-scheme-handler/$scheme="* ]]; then
+      REPLY=${line#x-scheme-handler/$scheme=}
       return 0
     fi
   done <"$file"
@@ -65,16 +65,20 @@ for list_dir in "${mimeapps_dirs[@]}"; do
     list="$list_dir/${desktop:+${desktop,,}-}mimeapps.list"
     [[ -f $list ]] || continue
 
-    read_default_http "$list" || continue
-
     # omarchy-browser.desktop only routes links back through
-    # omarchy-launch-browser, so the browser is whatever is listed after it.
-    IFS=';' read -ra entries <<<"$REPLY"
-    for entry in "${entries[@]}"; do
-      if [[ -n $entry && $entry != "omarchy-browser.desktop" ]] && installed "$entry"; then
-        echo "$entry"
-        exit 0
-      fi
+    # omarchy-launch-browser, so the browser is whatever is listed after it. An
+    # http line naming nothing else leaves the browser unnamed, and the https
+    # handler the same setting wrote still names it.
+    for scheme in http https; do
+      read_default_scheme "$list" "$scheme" || continue
+
+      IFS=';' read -ra entries <<<"$REPLY"
+      for entry in "${entries[@]}"; do
+        if [[ -n $entry && $entry != "omarchy-browser.desktop" ]] && installed "$entry"; then
+          echo "$entry"
+          exit 0
+        fi
+      done
     done
   done
 done

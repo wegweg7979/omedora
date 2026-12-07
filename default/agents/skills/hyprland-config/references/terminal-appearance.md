@@ -8,8 +8,8 @@ Hyprland side of opacity (the `default-opacity` tag and its 0.985/0.96 rule) see
 ## The stacking trap
 
 A terminal's own background alpha does not replace the compositor's opacity, it multiplies with
-it. Omarchy applies `opacity = "0.985 0.96"` to every window that still carries the
-`+default-opacity` tag, and terminals are not opted out. So a request for "opacity 0.8" is
+it. Omarchy applies `opacity = "0.985 0.96"` to every window carrying the `+transparent-window`
+tag, and `windows.lua` opts terminals in (`o.transparent_window({ tag = "terminal" })`). So a request for "opacity 0.8" is
 ambiguous: set the terminal alpha and the user gets ~0.79 focused / ~0.77 unfocused. Say so,
 and offer either an app alpha or a window rule
 (`o.window("foot", { tag = "-default-opacity", opacity = "0.8 0.8" })`) in
@@ -30,11 +30,19 @@ and offer either an app alpha or a window rule
 3. Back up the file with a timestamp before editing:
    `cp ~/.config/foot/foot.ini ~/.config/foot/foot.ini.bak.$(date +%s)`.
 
-### foot specifics (verified on 1.27)
+### foot specifics (verified on 1.27 and 1.28)
 
-- `alpha` (0.0-1.0 background translucency) and `alpha-mode` belong to
-  `[colors-dark]` / `[colors-light]` - NOT `[main]` or `[colors]`. Misplacing them makes
+- `alpha` (0.0-1.0 background translucency), `alpha-mode` and `blur` belong to
+  `[colors-dark]` / `[colors-light]` - NOT `[main]`. Misplacing them makes
   `foot --check-config` fail.
+- **1.28 removed the `[colors]` and `[colors2]` sections outright**, so any snippet, old doc
+  or memory that writes `[colors] alpha=` now fails `--check-config`; the only colour sections
+  left are `[colors-dark]` and `[colors-light]`.
+- `blur=yes` (foot >= 1.26) asks the compositor for background blur through
+  `ext-background-effect-v1`, and only does anything when the compositor implements that
+  protocol *and* its blur effect, and only while the background is see-through. Hyprland does
+  implement it (confirm: `strings $(command -v Hyprland) | grep background_effect`); the build
+  must too (`foot --version` shows `+blur`).
 - `alpha` applies only to cells using the default background in `alpha-mode=default`; the
   other modes are `matching` and `all`. Leave the mode at the default unless the user wants
   colored cells translucent too.
@@ -44,6 +52,30 @@ and offer either an app alpha or a window rule
 - Verify without opening a window: `foot --check-config` (exit 0 = accepted, 1 = rejected).
   Unknown or misplaced keys fail it - run it after every foot edit.
 - One-shot test of a single key without editing the file: `foot -o colors-dark.alpha=0.8`.
+
+## Blur is the usual answer to "less transparent" after an update
+
+When the complaint is that terminals got *less* transparent and the user's alpha is untouched,
+suspect blur before touching any number. Two sources, and they must be reported separately:
+
+1. **The terminal asks for it itself.** `$OMARCHY_PATH/default/themed/foot.ini.tpl` ships
+   `blur=yes` inside `[colors-dark]`, so every theme render writes it into
+   `~/.local/state/omarchy/current/theme/foot.ini` - which is why theme switches visibly change
+   a terminal's look with the user's own config untouched. Confirm with
+   `grep -n "blur\|alpha" ~/.local/state/omarchy/current/theme/foot.ini` and diff the render
+   against `default/themed/foot.ini.tpl`. The user's `~/.config/<terminal>` file wins because it
+   is read after the `include=`, so `blur=no` in their own section is the durable override.
+2. **The compositor blurs everything.** `default/hypr/glass.lua`, pulled in by the Glassy
+   bar/dock toggles, enables `decoration.blur` globally, so any translucent surface is frosted
+   - including in the `transparent` window mode. `omarchy-hyprland-window-transparency` (no
+   argument) only prints `opaque|transparent|glassy`; check `hyprctl getoption
+   decoration:blur:enabled` and `ls ~/.local/state/omarchy/toggles/hypr/` as well.
+
+Present the levers instead of silently picking one: sharp wallpaper behind the terminal
+(`blur=no` in the terminal config **plus** an `o.window("<class>", { no_blur = true })` rule -
+verify on a newly opened window that the rule beats the client's own blur request), more
+see-through under the frost (lower the terminal alpha), or drop the Glassy toggle to clear blur
+for the whole desktop. Every one of them applies only to windows opened afterwards.
 
 ## Applying the change to running terminals
 

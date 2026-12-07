@@ -487,14 +487,15 @@ A browser sweep that only globs `~/.mozilla/firefox` and Chromium-shaped paths
 will also report "no Firefox profile" and be wrong: this box has the **flatpak**
 one at `~/.var/app/org.mozilla.firefox/config/mozilla/firefox/<hash>.default-release`,
 holding a real session (6 session cookies), and that is the rung the ladder
-resolves here. The policy stands anyway, for reasons that survive the correction:
+resolves here. The policy does NOT stand on "anonymous always first" — that flipped. The resolves are now **cookies-FIRST when a cookie source exists, anonymous as the one retry** (`startResolve(url, hasCookieSource())`, and the failure path retries anonymous): cookies defeat YouTube's throttle of anonymous streams, which is the real intermittent "won't play" (below), so the signed session is used on the first attempt and anonymous only steps in if the signed resolve comes back empty (the old-yt-dlp 0-format case). The measured FORMAT-count facts above (anonymous offering the most formats) stay true but are now the reason for the *retry*, not the default ordering. The rest stands:
 
-- **Resolve ANONYMOUSLY first; retry with cookies only after that failure.** It
-  offers the most formats (38 against 23–38 signed in), needs no keyring and no
-  browser-DB read, and is immune to whatever the signed-in clients decide to
-  require next: cookies buy access to age-gated / members-only videos, not
-  quality. Listings are unaffected either way (20/20 entries signed in and
-  anonymous), so cookies on the browse path are harmless.
+- **Resolve WITH cookies first when a source exists; anonymous is the one retry.**
+  Cookies on the first attempt defeat the anonymous-stream throttle (the
+  intermittent "won't play"); anonymous steps in only if the signed resolve
+  returns nothing (old-yt-dlp 0-format case) — offered the most formats when
+  the tool was current, needs no keyring, and is immune to whatever the
+  signed-in clients require next. The ladder's explicit `cookies_file`/
+  `cookies_from` configs still let a user force either path.
 - **mpv's own yt-dlp call must carry no cookies**: it is the last resort (the app
   hands mpv a direct URL when its resolve worked), and a fallback that cannot play
   is worse than an anonymous one that can.
@@ -539,6 +540,61 @@ Two measurement rules this cost, both of which produced wrong numbers first:
   Fedora rpm has it; the standalone zipimport binary does NOT — it fails with
   `ERROR: secretstorage not available` plus `failed to decrypt cookie (AES-CBC)`.
   Firefox needs no keyring at all, which is the other reason the ladder prefers it.
+
+## "Sometimes it won't play": a fresh resolve can come back THROTTLED, not stale
+
+A "won't play this video" that is intermittent, on a non-age-gated video, is its
+own failure class and it is NOT the stale-cache path (which is covered by the
+90-min TTL + `end-file reason=error` retry). Reproduce it quickly off the real
+stack: read the `video`/`audio` URLs straight from
+`~/.local/state/hurutube/resolves.json` and hand them to mpv directly with the
+app's exact engine flags (`--hwdec=vaapi --audio-file="$A" "$V"`); the app runs
+`--no-terminal --really-quiet`, so the engine stderr it swallows is exactly the
+diagnosis. The discard signal is a web search also failing — versus a stream that
+ISP/CDN throttles to some clients.
+
+**The tell: it plays a few seconds, then the stream cuts at ONE fixed byte offset
+and reconnects into the same dead spot forever** (`[ffmpeg] https: Stream ends
+prematurely at 1622016, should be 39591479 / Will reconnect … Input/output
+error`). That fixed-offset cut is YouTube throttling the anonymous stream, not
+a bad cache entry.
+
+- **A Range GET pulls the file fine while a plain GET (what mpv sends) is
+trotted to nothing.** Probe fewer bytes with `curl -r 0-4000000` (server returns
+`206`, correct `Content-Range`, full byte count) and then a plain GET: if the
+Range succeeds and the plain GET stalls around 1–2 MB, it is a throttle, not a
+dead node. This single A/B separates "server dead" from "server throttling
+anonymous" without guessing.
+- **The picture window opens and the audio dies**: the truncation usually hits
+the separate `audio-file` stream first (its `clen=` in the error/duration is the
+smaller number), which is why a video "plays then fails".
+- **The app's old cookie retry could never catch this** — it fired only when the
+  resolve FAILED (non-zero exit / no stdout / empty line), and `yt-dlp -g`
+  *succeeded* and returned a throttled URL which got cached and handed to mpv. The
+  fix that landed (0.1.7) is **cookies-first resolve**: the first attempt uses the
+  session when one exists, so the throttled anonymous URL is never what mpv gets;
+  anonymous becomes the one retry. If you still see a fixed-offset cut, re-check
+  that a cookie source actually resolved (`hurutube --status`) and wasn't
+  `no cookies — anonymous search only`.
+- It is intermittent by nature — the same video can get a full node one resolve
+and a throttled one the next — so "it works now" after a restart is consistent
+with the diagnosis, not evidence against it.
+
+### The engine's stderr accumulator can ORPHAN it on a later normal close
+
+the next `else if` block: `m_engineError` is set on ANY stderr byte at ANY point of
+the session and cleared only at the next `handleEngineExit`. So one stray warning
+line (a VA-API/avcodec/vo note printed during an earlier load, routine even with
+`--really-quiet`) is still set when the user later closes the video window — and
+that normal close is then misread as a fault: `setError(...)` and the engine is
+left down with no restart, so every subsequent `loadfile` writes to a dead socket
+until the app is relaunched. **FIXED (0.1.7): judge the exit by the EXIT CODE, not
+by stderr.** `handleEngineExit` treats `status == NormalExit && code == 0` as a
+clean close (window-close / our `quit`) and restarts the idle engine; only a
+non-zero or `CrashExit` is a fault reported and left down (no restart loop).
+stderr stays, but as the *reason text*, never the verdict — with `exit code N` as
+the fallback when mpv said nothing. Symptom that pointed here: "nothing plays, no
+window at all, until I restart the app."
 
 ## Testing playback without disturbing a running app (and without lying to yourself)
 

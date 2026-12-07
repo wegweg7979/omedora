@@ -190,6 +190,25 @@ exercise the theme path while testing:
    to confirm they came out as symlinks.
 5. `bash -n` the helper and `build.sh`.
 
+Two traps in that scratch-tree pass that come from the payload's own content, not
+from the change under test:
+
+- **A payload symlink whose target is read-only makes a FRESH `$HOME` abort part-way.**
+  The writer stamps every destination (`touch "$dst"`, needed because `cp -a` keeps
+  the image's 1970 mtimes). On a home that has no
+  `~/.config/omarchy/backgrounds/<theme>/` yet, the wallpaper entries — symlinks to
+  `/usr/share/backgrounds/...`, and `/usr` is read-only under bootc — are created as
+  symlinks and then touched, so `touch` follows the link into `/usr` and fails with
+  `Read-only file system`; `set -e` then ends the replay with only some entries
+  written. A machine that already has that dir never sees it, which is why it only
+  surfaces in the scratch test. Do not read that abort as "the payload is broken"
+  and do not widen the test: point `HURUNAGUS_CONFIGS_DIR` at a SUBSET tree (copy just
+  the subtrees under test into `<scratch>/subpayload`, e.g. the plugin dir plus
+  `.local/share/<app>/`) and expect every entry `create` with a clean second run.
+  Worth telling the user it is latent for a genuinely new account.
+- `python3 -m py_compile <helper>` drops a `__pycache__/` beside the script in the
+  repo — delete it (or compile under `PYTHONDONTWRITEBYTECODE=1`) before committing.
+
 ## Keeping the payload current with upstream (major bumps)
 
 - **Omarchy's migrations rewrite the `$HOME` copy, never the payload.** They edit
@@ -330,6 +349,24 @@ the workspace, not the payload) + `system_files/usr/share/hurunagus/theme.conf` 
   `HURUNAGUS_CONFIGS_DIR=<checkout>/system_files/usr/share/hurunagus/config omarchy-hurunagus-configs --plan --no-theme`.
   Any `backup` line means the payload disagrees with the live arrangement —
   usually widget order, or a frozen stock file that has since drifted.
+- **A plugin and the command it drives ship as ONE delta.** A bar widget's popup calls
+  verbs on a helper script (`huru.hyprglaze` → `omarchy-hyprglaze status --json`,
+  `shaders --json`, `set speed`, `set shader`), and those helpers are RPM-unowned:
+  they live in `system_files/usr/bin/` beside the payload, so a rebuilt image keeps the
+  OLD copy unless that file is replaced in the same commit — the new popup then renders
+  with a speed slider and a shader list that silently do nothing. Compare the verbs the
+  QML actually calls against the payload's copy of the script (its `--help`/usage header
+  in both trees) rather than assuming a plugin edit is self-contained. Its DATA files
+  drift too: the user's own `.local/share/hyprglaze/shaders/*.frag`, which the picker
+  lists, are payload entries — the walker mirrors any subtree, so `.local/share/...` is
+  a legal payload path.
+  Copy such a plugin's files from the live `$HOME` with `cp -p` and prove it with `cmp`
+  per file (`sha256sum` over both trees only proves the LISTS differ once paths are in
+  the output), and carry its README/diagram into the same commit — a plugin that gained
+  a section ships a README describing the previous UI on every machine, and a payload
+  doc reads as intentional. Bump the manifest `version` when the popup changed, and
+  keep the live plugin dir and the payload dir byte-identical in both directions so a
+  later "is this current?" diff answers nothing but "identical".
 - **A panel's data layer is part of the delta.** A board that shells out to a helper
   (`~/.hermes/scripts/<probe>.py` and the like) is half-shipped if only the plugin goes in:
   a fresh machine gets the board and an empty readout, because the panel's `Process`

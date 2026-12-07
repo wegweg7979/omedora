@@ -202,12 +202,69 @@ Native-looking pieces:
 - Data: `Process` + `StdioCollector`; poll with a `Timer` (`running:
   root.opened` while open, plus a slow one to keep the bar glyph current).
 
+## A settings window plugin: bar widget + service + bash modules
+
+A plugin that opens a *window* — a bar gear, a sidebar of pages, one JSON
+document per page — is three layers, and confusing them is what makes a change
+look like it did nothing:
+
+- `Panel.qml` is the bar button only. `moduleName` must equal the manifest `id`;
+  `omarchy plugin enable <id>` adds the layout entry the bar draws the gear from.
+- `Service.qml` (`kinds: ["bar-widget","service"]`) owns the window, loads it on
+  first use, and carries the `IpcHandler` the CLI drives. The window is not a
+  `panel` entry point because `summon` on a bar-widget+panel plugin routes to the
+  widget.
+- `sections/<Page>Section.qml` never shells out; `lib/<topic>.sh` never knows
+  what anything looks like. Each module answers subcommands (`state`, `poll`,
+  `list`, `info <name>`, the actions) and prints one JSON document, and the page
+  polls what it reports instead of standing in the state document.
+
+Pitfalls, each measured:
+
+- **Renaming a plugin id is a multi-file edit.** The id is the bar layout key, so
+  it lives in `manifest.json`, `Panel.qml`'s `moduleName`, the plugin's own
+  settings page, and every `lib/*.sh` that reads or rewrites `bar.layout`
+  (`select(.id == "<id>")` for the gear's per-widget switches). A partial rename
+  loads fine and silently reads nothing — every gear default comes back as if
+  unset. Grep the whole tree for the old id before believing the rename landed.
+- **A plugin copied into `~/.config/omarchy/plugins/` after start-up is not
+  loaded by `rescanPlugins`.** The shell logs `quickshell.qmlscanner: Module
+  path "<dir>" is outside of the config folder` and the plugin stays inert while
+  `omarchy plugin list` reports it enabled. Only `omarchy-restart-shell` scans
+  it. Editing a plugin that is already loaded does hot-reload — the restart is
+  for a *new* plugin dir, not for every save.
+- **`visible:` does not guard a binding.** `description: x.stagedVersion` beside
+  `visible: x !== null` still evaluates and throws `TypeError: Cannot read
+  property 'stagedVersion' of null` on every poll — row hidden, journal noisy.
+  Normalise once on the page (`readonly property var imageUpdate: ok ? x : ({})`)
+  and have the row read that.
+- **An apostrophe inside a single-quoted jq program ends the program.** A comment
+  such as `# the Flatpak's remote` inside `jq -Rc -s '…'` closes the quote, and
+  bash reports `syntax error near unexpected token` several lines later, pointing
+  at the wrong place. Keep jq-program comments apostrophe-free.
+- **Verify from the installed copy, with counts.** `~/.config/omarchy/plugins/
+  <id>/bin/<cli> <topic> list | jq length` against the machine's own numbers: a
+  page reading 2 280 rows where the host has 2 170 rpms + 79 flatpaks + 31 mise
+  tools is a bug findable without opening the window, and the inventory
+  (`state`) must equal the table (`list`) or the card and the list disagree.
+
+Porting such a plugin to a distro it was not written for — rpm/Flatpak/mise
+instead of pacman, a staged image instead of a sync database, and what each Arch
+concept becomes — is
+[`references/plugin-distro-portability.md`](references/plugin-distro-portability.md).
+
 ## A full-screen panel plugin (a board, not a pill)
 
 A standalone full-screen view is its own plugin (`"kinds": ["panel"]`), its root
 a plain `Item` the shell hands `shell` + `manifest`, and it owns its window:
 `opened` / `open(payloadJson)` / `close()`, with user dismissal routed through
-`shell.hide(manifest.id)`. Use `qs.Ui.OverlayWindow { shown: root.opened }` so it
+`shell.hide(manifest.id)`. **A panel that is meant to be the whole app quits
+instead of hiding:** replace that dismissal path with `Qt.quit()` and give the
+window `onClosed`, or the conversion leaves an invisible process behind with the
+audio still playing — the fork recipe (config root, `qs.*` import links,
+single-instance launch, test-suite pruning, then packaging the app as a noarch RPM
+for the image) lives in the `quickshell` skill as
+`references/panel-plugin-to-app.md`. Use `qs.Ui.OverlayWindow { shown: root.opened }` so it
 lands full-screen on the **focused** monitor (a bare `PanelWindow` maps once per
 monitor), bind it with `o.bind(...)` + `hyprctl reload`/`configerrors`, and never
 leave it open when reporting — exclusive keyboard focus locks the user out until

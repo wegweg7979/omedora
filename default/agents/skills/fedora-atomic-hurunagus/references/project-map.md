@@ -5,6 +5,15 @@ code lives, which boxes exist, and which of them a session may touch. This is
 the material that used to sit in agent memory; it lives here now so it loads on
 the tasks that need it instead of on every turn.
 
+**Safety before any command: never signal the live session.** No
+`omarchy logout|reboot|shutdown`, `omarchy-system <action>`, `uwsm stop` or
+`systemctl --user stop wayland-*` from the agent shell, and stubbing one binary is
+not protection — `bin/omarchy` resolves a direct route by scanning `bin/`, so a
+carried `bin/omarchy-system-<action>` still reaches a real `uwsm stop` and the
+desktop drops to the login manager. Probe `--help` / `commands --json` only, and
+run the repo's L1 suites in CI or a nested container, never against the live
+compositor.
+
 ## Vocabulary
 
 - **omedora** — a Fedora/ostree rebase of Omarchy: an RPM literally named
@@ -82,6 +91,76 @@ before working on one:
   `~/.local/bin` against `/usr/bin` + `/usr/sbin` and check `command -v <cmd>`
   resolves where you think it does before debugging the command itself.
 
+Two huru apps exist for the payload loop itself, both Qt Quick/C++ at
+`~/Work/<name>`, installed **user-local** (`~/.local/bin`, `~/.local/share/applications`,
+icon) rather than baked into the image, and published as GitHub repos + COPR:
+
+- **hurureplay** – reads `omarchy-hurunagus-configs --plan` and says when a replay
+  is due; `--autostart` (absolute `Exec=` in `~/.config/autostart`, the systemd xdg
+  generator skips a bare name) opens the window only when drift exists.
+- **hururebase** – hurubase in a window: `--check` plan parsed per section, runs
+  under a pty (`script -qfec`) so hurubase's own `[y/N]` is answered in the UI, and
+  hands off to foot when `sudo -n` fails (never handles passwords).
+
+**Publishing lesson (COPR):** an SCM package needs `rpm/<name>.spec.sources` to
+match the committish, but that hash can only be computed from a tag archive that
+already exists — so the file and the tag can never coexist. Ship an **source RPM**
+instead (`bin/copr-setup --srpm-only`): `rpmbuild` is not installed on an atomic
+host and layering it is out of the question, so the script builds it in a
+`fedora:45` podman container with `-v …:z`. Full recipe (tree shape, version from
+the spec, `%check` in mock, artifact verification, autostart, driving a
+prompt-on-`/dev/tty` CLI): `references/qt-app-copr.md`.
+
+**Packaging gotcha: the replay command is image content, not a package.**
+`/usr/sbin/omarchy-hurunagus-configs` is written by `build.sh` from `system_files/`;
+`rpm -q --whatprovides omarchy-hurunagus-configs` says "no package provides". A spec
+that hard-`Requires` it builds fine on COPR and then fails the image's
+`dnf5 install` (one release was spent on this). Require `rpm-ostree` and the Qt
+modules only — the app reports the missing payload itself (`hurureplay` exits 2).
+
+### fleetmsg — LAN pager (user-level, deliberately not in the image)
+
+`~/Work/fleetmsg` — now a C++17/CMake/Qt6 app (same shape as hurutube: `src/`,
+`bin/build`, `bin/test`, `pkgbuild/`, `rpm/fleetmsg.spec`), installed at
+`~/.local/bin/fleetmsg` on workstation / desktop / mini; laptop gets it from
+`fleetmsg deploy laptop` while it is awake. The window is the default no-arg
+mode; `ls`, `send`, `chat`, `reply`, `log`, `news`, `deploy`, `install`, `--recv`
+are subcommands of the same binary (the original stdlib python is kept at
+`python/fleetmsg` as a bootstrap, same `--recv` contract).
+`news` and `lessons` are two inboxes for daily pages built on one store
+(`src/bulletin.{h,cpp}`): `news` lists the pages this box holds,
+`news open [date]`, `news read`, and `news push [box|all]` publishes the day's
+page from a spool, asking each box `news have` first so a re-run sends nothing
+twice. hurunews lands in `~/.local/state/fleetmsg/news/` (7 kept, one per date,
+`Ctrl+N`), Ember's lessons in `~/.local/state/fleetmsg/lessons/` (10 kept, id
+`<date>-<subject>`, `Ctrl+L`, default target mini). Both carry
+`index.jsonl` + `latest.html` and show up as nav entries with unread counts. The 08:00 digest job runs `~/NewsDigest/bin/push-news`, the 09:00 lesson job runs
+`fleetmsg lessons push`, and `fleetmsg-inbox-catchup.timer` (user, hourly at :10)
+backfills a box that was asleep.
+`fleetmsg hermes ["…"]` / the window's `hermes` pane (`Ctrl+H`) drives the local
+`hermes` CLI one turn at a time (`chat -Q --query-file - --format stream-json`,
+`--max-turns 10`, never `--yolo`, never `--run-budget` — the gateway refuses it),
+keeping the session id in `~/.local/state/fleetmsg/hermes/session` and the
+transcript in `chat.jsonl`. It is that box's Hermes (own memory/skills), not the
+desktop chat's history. `~/.config/fleetmsg/hermes.conf` `host = workstation`
+makes a box with no provider of its own (mini, desktop) run the turn over ssh
+while keeping its own transcript/session. Every question is prefixed with a
+`[fleetmsg context …]` sentence naming the asker's box and the brain box, so "my"
+means the asker's machine; `@<box> …` or `--on <box>` aims a turn at another box.
+Transport is ssh + `notify-send`, picked over a UDP-discovery daemon because it
+needs no port, no unit and no image change, and the "fleet only" boundary is
+inherited from `authorized_keys`. Things that cost time to rediscover:
+
+- The ssh aliases (`mini`, `desktop`) exist ONLY in workstation's `~/.ssh/config`,
+  and they drift — `mini` is .42 on mDNS today while the config says .81. Resolve
+  peers as `<name>.local` (avahi is active on every box) and pass the IP.
+- A remote `notify-send` over ssh needs `XDG_RUNTIME_DIR=/run/user/1000` and
+  `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`; without them it dies
+  silently. The `org.freedesktop.Notifications` owner on omarchy is **quickshell**,
+  and `--urgency=critical --expire-time=0` is what keeps a message on screen.
+- Verified end-to-end 2026-12-04: send 104-114 ms (ControlMaster), reply back
+  works, broadcast to `all` fails cleanly on the sleeping laptop with rc 2.
+
 ### Local shell plugins (clones — and now shipped in the payload)
 
 `~/.config/omarchy/plugins/` holds the clones this host runs: `user.weather` (the
@@ -96,6 +175,17 @@ All of them also ship from `/usr/share/hurunagus/config`, together with the bar
 layout that places them (`user.weather` beside the clock, `thord.workspaces` on
 the left), the menu rows that reach the boards, and the HuruPixel font — so a
 fresh machine gets the lot without depending on this host's `~/.config`.
+
+**`huru.omacontrol` is no longer a payload plugin.** It is a standalone
+Quickshell app in `~/Work/omacontrol-fedora`, packaged from COPR
+`wegweg7979/omacontrol` and installed by `build_files/build.sh`; the payload
+carries only a `Setup > OmaControl` menu row that runs `omacontrol`. On a host
+still booted into an older image the plugin is still on disk and enabled by
+`shell.json`, the replay re-adds it after a manual disable, and the app comes
+from the checkout — rebase to an image that ships the package to end that. The
+conversion itself is the `quickshell` skill's
+`references/panel-plugin-to-app.md`; publishing plus the payload swap is
+`references/qt-app-copr.md` here.
 The fleet board's data comes from `.hermes/scripts/fleet-probe.py` (stdlib-only
 python3, one unprivileged JSON snapshot of the fleet, local host read directly and
 remotes over `ssh -o BatchMode=yes`), which the payload carries too — and which it
@@ -131,7 +221,15 @@ reading what it actually touched:
 
 - **Dry-run it first: `omarchy-hurunagus-configs --plan`** prints `create` / `backup` /
   `identical` per payload path and writes nothing — the cheap way to see a machine's
-  drift from the image instead of diffing files by hand.
+  drift from the image instead of diffing files by hand. `hurureplay` (Qt Quick app in
+  `~/Work/hurureplay`) wraps exactly this: any create/backup line is "replay needed",
+  plus the booted-deployment change for context, and `--autostart` opens the window
+  only when that is true (`--check`/`--json` exit 1 when due).
+- **The payload's 16 wallpaper `backgrounds` entries are absolute symlinks into
+  `/usr/share/backgrounds`.** Any post-copy `touch` must be `touch -h` on the link:
+  touching through it writes to the read-only image and, under `set -e`, killed the
+  replay at the first wallpaper on a machine that did not have them yet (fixed in the
+  script — keep `stamp()`'s `-h` when editing it).
 - **"Enabled" is not a plugin attribute — it is a reference in `shell.json`.**
   `PluginRegistry.isEnabled()`
   (`/usr/share/omarchy/shell/services/PluginRegistry.qml`) answers "is this id named in
@@ -230,6 +328,15 @@ reading what it actually touched:
   anyway: 802.11 three-address framing).
 - The desktop shell is `quickshell -n -p /usr/share/omarchy/shell`; its logs come
   from `journalctl -t omarchy-shell`.
+- **A PAM line naming a module the image does not ship is silently skipped.**
+  `/etc/pam.d/sddm` has always carried `pam_gnome_keyring.so` for auth and
+  `session … auto_start`, but the module lives in `gnome-keyring-pam`, which the
+  image did not install — so SDDM's login password never reached the keyring and
+  every login began with a locked keyring and an "Unlock Keyring" prompt. Check
+  `ls /usr/lib64/security | grep <module>` before believing a PAM file, and fix it
+  in the image (`gnome-keyring-pam` is now in `EXTRA_PACKAGES`). PAM can only
+  unlock the keyring literally named `login`; a separate default keyring still
+  prompts until its passphrase is merged into `login` or blanked.
 
 ## omedora COPR
 
@@ -240,6 +347,12 @@ The fork serves its own COPR: **`wegweg7979/omedora-4`** (upstream was
 - Builds run through the repo's `copr-build.yml` `workflow_dispatch` with an
   **explicit package list — a blank list builds nothing** — from the dispatched
   ref.
+- **A push only submits the specs its own diff touched, and a rewritten branch
+  breaks that diff.** On a force-push the workflow's `before` commit is orphaned, so
+  it falls back to `HEAD~1` and submits nearly nothing. Publishing a re-port is an
+  explicit dispatch of names, in dependency waves (bottom of the Hyprland stack
+  first, then the upper wave, then one retry of whatever failed) — the full procedure
+  is `references/upstream-fork-rebase.md` §10.
 - `wegweg7979/omedora-4` is the repo the running images actually consume, so its
   contents are a live dependency of every image build (see the image-drift
   gotchas in SKILL.md: same commit + rebuilt COPR = different image).
@@ -279,7 +392,44 @@ the image repo is pushed, or the image gets the previous NEVRA.
 (AndrewGaspar/omedora) and 404s on `gh run watch` — pass `-R wegweg7979/omedora`
 explicitly. And a successful build is not a released one: the rebase is his
 action, and a boot test on a second box is not a step he always takes — ask
-rather than assume it.
+rather than assume.
+
+**A `Build Image` failure reading `failed pushing cache … image not known` is a
+GHCR cache flake, not the commit.** It surfaces as `Error: failed pushing cache
+to ghcr.io/…: reading blob sha256:…: locating image with ID …: image not known`,
+usually on the first `RUN` step, and it aborts the build before any payload is
+copied — so the change under test is not implicated. Fix is one command, not an
+debug round: `gh run rerun <id> -R wegweg7979/hurunagus-hyprland --failed`. The
+last two builds that hit it succeeded on the retry (~11 min).
+
+## Branches here: `main` moves on its own
+
+`main` in `hurunagus-hyprland` receives automated commits — weekly
+`kernel: pin <ver> (weekly bump)` with `[skip ci]`, plus dependabot action bumps —
+so any long-lived feature branch carries stale pins, most visibly
+`ARG KERNEL_PIN` in `Containerfile`. A push to `main` is what builds the image, so
+merging a stale branch back without resolving that line silently reverts the kernel
+bump and spends a full rebuild on the old kernel. Two rules before landing a branch:
+compare trees, not ancestry (`git diff --name-status origin/main origin/<branch>`) —
+work already squash-merged through a PR still reports as commits ahead while
+contributing nothing — and resolve every pin toward main's value. `main` here has no
+branch protection, so a direct push is legitimate; the step-by-step is in the
+`github` skill's `references/pr-workflow.md`, "Landing a Long-Lived Branch on main".
+
+**Never push this repo to finish a task.** A push to `main` runs `build.yml` — a
+full image build — so work is committed locally and left unpushed until the user
+asks for it; report the commit hash and how far ahead of `origin/main` the branch
+is instead of pushing to "complete" the change.
+
+**When he does say push, inventory what is about to leave the machine.**
+`git rev-list --left-right --count origin/main...HEAD` first: a push ships EVERY
+local commit ahead, not just this session's, and an unrelated one widens the
+blast radius — a commit that adds a COPR package to `build_files/build.sh` fails
+the image build unless that package is already built, so check
+`api_3/build/list?ownername=wegweg7979&projectname=<pkg>` for `succeeded` before
+letting it ride along, and tell him it went out. `origin/main` also moves on its
+own (automated README/kernel commits), so `git pull --rebase` first and re-read
+the log after: the local commit gets a new hash.
 
 ## hurubase, in one breath
 

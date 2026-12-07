@@ -97,6 +97,62 @@ Classify from the two unique lists, not from the branch tips (all listings via f
   `git status` sense is not `git diff --stat A B`; state which side is which before quoting a
   number.
 
+## Test which commits apply, in a scratch worktree, before promising a port count
+
+When the answer to "what changed upstream" turns into "how many of those do I want,"
+prove the portability instead of guessing: `git worktree add -f /tmp/port-test <fork-branch>`,
+cherry-pick the genuinely-new set (from `git cherry` `+` list) in upstream order keeping
+successes and recording failures, then `git worktree remove --force /tmp/port-test && git worktree prune`.
+This never touches the working checkout. Skip the fork's deliberate exclusions BEFORE testing
+(e.g. hyprpad, the XR cluster) — those "conflict" by definition, and counting them as failures
+masks the real surface. Same-subject-duplicate commits (each side implemented the same feature
+independently) will also conflict and need a manual look, not a score.
+
+- **A policy-skipped cluster can hide a NON-XR dependency of the accepted set — check
+  BuildRequires across the skip boundary before dropping a conflicted commit.** The XR-bundled
+  aquamarine 0.15.1 bump (which conflicts because it also touches hypxrland/hyprshare specs) was
+  a hard `pkgconfig(aquamarine) >= 0.15.1` requirement of the accepted `hyprtoolkit 0.6.0`; the
+  COPR then failed on the missing root. When a conflicted commit mixes wanted and unwanted files,
+  hand-apply just the wanted subset (aquamarine.spec + the dependent-rebuild hyprland.spec
+  Release bump) rather than dropping the whole commit — the diff-vs-upstream check
+  (`git show <sha> -- <files> | sed -n '/^diff/,$p'` vs your `git diff`; only hunk line numbers
+  may differ, content must be identical) proves the subset matches upstream exactly.
+
+- **`git cherry-pick` with `-q` silently no-ops on this host's git (2.56.1):** the flag prints
+a usage error (exit 129) without running the pick, so a loop that uses `-q` reports EVERY
+commit as FAIL and you burn a pass misreading it as a conflict storm. Use
+`git cherry-pick --commit <sha>` (no `-q`). A run where almost every pick fails is a flag
+problem, not a tree problem — recheck flags before diagnosing conflicts.
+- Between isolated attempts reset the port-test worktree, not the checkout:
+`git cherry-pick --abort; git reset -q --hard <fork-branch>; git clean -qfd`.
+- A standalone pick that failed in-sequence often succeeds once a dependency among the new
+commits is applied first (e.g. a spec's `2026.11.12` bump needs the `2026.11.9` bump on top).
+Test sequentially keeping successes exactly to catch that, not each commit from a clean base.
+- A version-bump commit that conflicts on `.spec` **context** (both sides touched the same
+changelog/version lines independently) is often trivially hand-applicable: bump `Version:`,
+add the `%changelog` head, and update the `.spec.sources` hash to the new value (upstream's own
+diff carries the exact new hash). Do that by hand rather than reporting the commit as unportable
+or forcing a merge — it is a mechanical edit, not a real conflict. `patch` tool on the two files,
+then `git add` them (a `patch`-tool edit is unstaged, so `git diff --cached` won't show it until
+you re-add).
+- **For a small clean-pick subset, deliver as staged-not-committed on a review branch**
+(`git checkout -b port/upstream-<date> <fork-branch>`, then `--no-commit` cherry-picks, then
+`git add` any hand edits — *everything* staged, zero commits), rather than committing per phase as
+the big re-port does. This user reviews and commits each pick himself: check `git status --porcelain`
+for unstaged/untracked residue (`MM` = hand-edit not yet re-added) before handing it over, name the
+policy commits that were deliberately excluded, and state nothing was pushed.
+- **Once the user says commit+push, the COPR build must be dispatched EXPLICITLY —
+  the workflow's `on.push` trigger fires only for branch `omedora-4`, never for a
+  `port/upstream-*` side branch.** Dispatch pinned to the side branch with the explicit
+  package list: `gh workflow run copr-build.yml -R wegweg7979/omedora --ref port/upstream-<date> --field packages="<names>"`.
+  The spec names come from the changed-spec list (`git diff --name-only <base>..HEAD -- 'omedora/packaging/copr/*.spec' | …`),
+  plus the self-sourced `omedora-settings omedora` whenever payload paths changed — and mind the
+  intra-stack order (root deps first; §omedora-copr wave-ordering). The workflow's register step
+  points every package at the dispatched sha, so the branch's commits become what the COPR builds;
+  a green workflow run in ~30 s means only that submissions were accepted, NOT that packages built
+  — watch the COPR build list for `succeeded`/`failed` states and read failed `builder-live.log.gz`
+  tails (§omedora-copr).
+
 ## Release-mechanism pitfall (cost a wrong answer to the user)
 
 **Upstream releases by annotated tag + COPR build, NOT GitHub Releases.** Its Releases page
@@ -600,8 +656,13 @@ line on Nov 22, same subjects, later dates, new hashes).
   `install/user/nvim-fedora.sh`, `omedora/architecture.md`,
   `omedora/packaging/copr/{build-repo.sh,omedora-settings.spec,quickshell.spec}`,
   `shell/plugins/menu/MenuModel.js`, and `test/{archism-gating,byte-identity,nvim-fedora,upgrade-to-4}-test.sh`.
-  Four of them are policy calls, not text conflicts: adopt their XR wave or keep the prune;
-  adopt their mise agent filtering; take their nvim pin bump; adopt Notion.
+  Four of them are policy calls, not text conflicts. The user's resolutions (recorded 2026-11 session):
+  **keep the prune — never port the XR/hypxrland/hyprshare stack; decline the mise
+  no-AI-coding-agent policy** (`filter-mise-tools.sh` + `mise-tools-fedora.list`, from
+  `6040d2171` — a policy stance, not a bugfix, so do NOT pull it into the fork); do take the
+  nvim pin + quickshell Qt-6.11 patch; the Notion `Install > Service` menu row and the
+  hide-installers menu edit conflict on `omarchy-menu.jsonc` and are optional on top of the
+  Notion skip-map (which IS wanted).
 - **`quickshell.spec`: take upstream's body and keep the fork's `-DDISTRIBUTOR`.** Their
   `2b4501a` + `load_qtquick_611.patch` is load-bearing on Qt 6.12 (the patch is what
   `shell.qml`'s `//@ pragma OmarchyLoadPatch` expects); the DISTRIBUTOR line is the same

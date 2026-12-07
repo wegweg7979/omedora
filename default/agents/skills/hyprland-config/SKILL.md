@@ -1,7 +1,7 @@
 ---
 name: hyprland-config
 description: "Hyprland config and monitor/DPMS power-churn triage."
-version: 0.3.0
+version: 0.4.0
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -23,6 +23,7 @@ Use this skill when the user asks to:
 - Set up keybindings, monitors, window rules, or workspace rules
 - Debug Hyprland configuration errors with hyprctl
 - Diagnose displays that blink, drop signal, or power-cycle (lock/idle/DPMS churn) - see [`references/monitor-dpms-churn.md`](references/monitor-dpms-churn.md)
+- Turn floating-window titlebars on or off, or disable any Hyprland plugin that Omarchy's default config loads and re-enables (hyprbars) - see "Omarchy plugins: load order decides whether your override survives"
 - Change window or terminal opacity / blur (window rules, terminal alpha), e.g. "make my terminal 80% opaque"
 - Explain or fix workspace numbers on the bar, per-monitor workspaces, or workspace pills that act on the wrong screen - see the `omarchy-bar-modules` skill's per-monitor workspaces reference
 - Edit a terminal emulator's own config (foot / alacritty / kitty / ghostty) - see [`references/terminal-appearance.md`](references/terminal-appearance.md)
@@ -183,6 +184,34 @@ uses, so a global layout setting is no longer "the default layout":
   per-monitor block model an id changes owners when monitors are swapped — so
   read `~/.local/state/omarchy/workspace-layouts/` before blaming the default.
 
+## Omarchy plugins: load order decides whether your override survives
+
+Some window behaviour is a native Hyprland plugin that Omarchy's own config loads and
+configures on **every** config pass, not a rule you can add beside it. Floating titlebars
+are the example: `/usr/share/omarchy/default/hypr/workspace-modes.lua` loads
+`/usr/lib/omarchy-hyprland-titlebars/titlebars.so` (Vaxry's hyprbars) and sets
+`plugin.hyprbars.enabled = true` each load, then tags every window `omarchy-titlebar` so
+any floating window draws a 30 px bar. There is no `omarchy` command for it and no file
+under `~/.local/state/omarchy/toggles/hypr/` — grep the packaged defaults before promising
+a toggle exists.
+
+- **The override has to run after `require("default.hypr.toggles")`**, because that require
+  is what pulls `workspace-layouts` → `M.apply()` → the plugin's own config. The tail of
+  `~/.config/hypr/hyprland.lua` is the place; the same line in `looknfeel.lua` is
+  overwritten silently, since modules take effect in the order hyprland.lua requires them.
+- The plugin re-arms itself on every load, so your `false` in a later pass is the last word.
+  Generic shape: `hl.config({ plugin = { hyprbars = { enabled = false } } })`.
+- **Verify with `hyprctl getoption plugin:hyprbars:enabled`** (`bool: false`, `set: true`).
+  `hyprctl plugin list` still lists a merely-disabled plugin — presence is not enabled-ness.
+- `luac -p ~/.config/hypr/hyprland.lua` before `hyprctl reload`: a syntax error leaves the old
+  config running, which reads as "the edit did nothing".
+- Do **not** delete or stash the `.so`: `/usr` is read-only on bootc/ostree and the file is
+  package-owned.
+- The change lands on windows as they map or remap, so a window already floating may keep its
+  bar until it is floated again or reopened. Say that instead of killing the user's windows.
+- Leave a comment at the edit saying what re-enables it, and back the file up
+  (`hyprland.lua.bak.$(date +%s)`) like any other hypr config change.
+
 ## Where bindings actually live (read before claiming "nothing is bound")
 
 `~/.config/hypr/bindings.lua` ships as commented examples only, so grepping it proves
@@ -197,6 +226,33 @@ omarchy menu keybindings --print        # descriptions included
 SIG=$(ls -t /run/user/$UID/hypr | head -1); export HYPRLAND_INSTANCE_SIGNATURE=$SIG XDG_RUNTIME_DIR=/run/user/$UID
 hyprctl binds | grep -B6 -i "<description substring>"   # modmask/description per bind
 ```
+
+Adding a binding the agent can actually prove (no keyboard input available):
+
+```bash
+# Which single letters are still free for one modifier mask?
+# 64 SUPER · 65 SUPER+SHIFT · 68 SUPER+CTRL · 72 SUPER+ALT · 76 SUPER+CTRL+ALT
+hyprctl binds -j | jq -r '.[] | select(.modmask==65 and (.key|length)==1) | .key' | sort | tr '\n' ' '
+```
+
+- `o.bind("<KEYS>", "<Description>", "<command>")` takes a **command string**;
+  `default/hypr/helpers.lua` expands it with `hl.dsp.exec_cmd(...)`. A plain
+  string is the right form for launching an app; the table form
+  (`{ launch = 'cmd "$(arg)"' }`) only exists for quoting.
+- **Test the binding the way the bind runs it**, not by running the command in a
+  shell — that proves neither the dispatcher form nor the compositor's `PATH`:
+  `hyprctl dispatch 'hl.dsp.exec_cmd("<command>")'` → `ok`, then check the app
+  actually appeared. Bare `hyprctl dispatch exec <command>` is a Lua parse error
+  on 0.56.2 (the arg is wrapped as `return hl.dispatch(...)`), so it proves
+  nothing either way.
+- Confirm registration and no duplicate: `hyprctl binds -j | jq '.[]
+  | select(.description=="<Description>")'` — one entry, the expected modmask.
+  `hyprctl reload` applies a bindings-only edit live; the bar and shell keep
+  running (unlike `omarchy restart shell`), but it does remap the desktop
+  briefly, so say so before doing it to someone who is mid-task.
+- Personal app bindings go at the end of `~/.config/hypr/bindings.lua`, after the
+  tool-written blocks (`-- flea --default: begin/end`), so regenerating those
+  cannot drop yours, each with a one-line comment saying why the key exists.
 
 Dictation is bound by `default/hypr/bindings/dictation.lua` **only when
 `omarchy-default-dictation` names an installed backend**: `ALT + SPACE` toggles,
@@ -267,13 +323,30 @@ later is the visible one, which `hyprctl layers` shows as the order of the
 - hyprctl dispatch reload
 - hyprctl configerrors
 
+### Reading the JSON (identifying a window, cropping a screenshot)
+
+- **`hyprctl clients -j`'s `.monitor` is Hyprland's monitor ID, not an index into the
+  `hyprctl monitors` array.** Match it against `.id` (`.[] | select(.id == $id)`) before
+  using a client's geometry — e.g. to turn a window rect into a `grim -o <monitor>` crop.
+  Against the wrong monitor the crop is offset by that monitor's origin and captures the
+  other screen's pixels (or nothing), which reads as a broken script rather than a wrong
+  key.
+- A client's `at` is in the **global** layout, so subtract the monitor's `x`/`y` before
+  cropping a single-monitor capture; the scale for logical→physical comes from
+  `hyprctl monitors` (`grim -o` gives physical pixels, `grim -g` takes logical).
+- Confirm a mapping the cheap way: `hyprctl clients -j | jq '.[] | select(.title=="<title>") | {class,present_id:.pid,floating,size,monitor}'`.
+  A Quickshell app shows as `class: org.quickshell` and tiles like any other window.
+
 ## Opacity and blur
 
-Omarchy already sets window opacity: `/usr/share/omarchy/default/hypr/windows.lua` tags
-every window `+default-opacity` and then applies `opacity = "0.985 0.96"`
-(active / inactive) to whatever still carries the tag. Apps opt out in
-`/usr/share/omarchy/default/hypr/apps/<app>.lua` with `-default-opacity`; terminals
-(`apps/terminals.lua`) do NOT opt out.
+Omarchy already sets window opacity: `/usr/share/omarchy/default/hypr/windows.lua` opts
+every terminal in with `o.transparent_window({ tag = "terminal" })` (plus a few apps by
+class), and `default/hypr/helpers.lua`'s `o.transparent_window(match, opacity)` appends
+`opacity = <active> <inactive>` (default `"0.985 0.96"`) together with the tag
+`+transparent-window`; apps opt out with `-default-opacity` in
+`/usr/share/omarchy/default/hypr/apps/<app>.lua`. Read the deployed `windows.lua` before
+quoting a tag name or a number - both change between releases. A live foot window proves
+it matched: `hyprctl clients -j` shows `tags: ["terminal*", "transparent-window*"]`.
 
 Two directions, and they are not the same call:
 
@@ -296,9 +369,22 @@ Always-on rules when a user asks for a specific opacity:
   and pin an explicit rule
   (`o.window("foot", { tag = "-default-opacity", opacity = "0.8 0.8" })`) - rather than
   presenting the requested number as the finished result.
-- **Blur is off by default** (`looknfeel.lua`: `blur = { enabled = false }`), so transparency
-  reveals a sharp wallpaper. Never tell the user blur will show through without reading the
-  current state; enable blur first if that is what they are picturing.
+- **Blur has two independent sources, and either one can be on while the transparency mode
+  is still `transparent`.** The packaged `looknfeel.lua` ships `decoration.blur.enabled =
+  false`, but the Glassy bar/dock toggles (`~/.local/state/omarchy/toggles/hypr/bar-glassy.lua`,
+  `dock-glassy.lua`) each `require("default.hypr.glass")`, which turns blur on **globally**
+  (`size 4, passes 2, xray false, brightness 0.75, vibrancy 0.35, noise 0.01`). Read the live
+  state before saying anything about blur: `hyprctl getoption decoration:blur:enabled` plus
+  `ls ~/.local/state/omarchy/toggles/hypr/` - and read the JSON's `bool` key, not `int`
+  (`{"option":"decoration:blur:enabled","bool":true}`).
+- **"Less transparent since the update" is almost never the alpha number.** Confirm the alpha
+  is unchanged (user config and theme render), then look at what changed *behind* the window:
+  a frosted backdrop reads as less transparent at identical alpha, and `glass.lua`'s
+  `brightness 0.75` on top of it reads as milky. `omarchy-hyprland-window-transparency` with no
+  argument printing `transparent` is not evidence blur is off. Per-window blur opt-out exists
+  (`o.window("foot", { no_blur = true })`, as packaged `apps/battlenet.lua` uses it) but needs a
+  reload plus reopened windows, and it must be checked on a new window against the client's own
+  blur request (foot's `colors-dark.blur`) rather than assumed to beat it.
 - **Read what is already applied before editing:**
   `grep -rn "opacity\|blur" /usr/share/omarchy/default/hypr/ ~/.config/hypr/`.
 - **Never kill or relaunch the user's running windows or terminals to apply a change.**
@@ -394,6 +480,9 @@ Always-on rules for that work:
   `hyprctl version` — take the signature from the TOP LEVEL of `…/hypr/`; listing one
   level deeper (`…/hypr/*/`) returns `hyprland.log` and hyprctl then cannot connect.
   Without it every `hyprctl` call fails with "HYPRLAND_INSTANCE_SIGNATURE not set".
+  It is not in the compositor process's own `/proc/<pid>/environ` either — uwsm finalizes the
+  variable out of the session — so mining it from process environments returns nothing; the
+  socket directory name is the only reliable source.
 - `/run/user/$UID/hypr/<sig>/hyprland.log` has **no timestamps** and is written through a
   fully-buffered pipe: count events in it, take timing from `journalctl --user -t omarchy-shell`,
   and never quote a wall-clock time for one of its lines.

@@ -69,6 +69,28 @@ A vendored plugin is a fork you now maintain — treat it as one:
   identity lookup working — and third-party clones do the same thing (a cloned
   workspaces widget keeps `moduleName: "omarchy.workspaces"`). A payload grep for
   the stock id will hit these files; that is deliberate, not a stale reference.
+- **Ship runtime files only.** A plugin that is also an app carries a full
+  project tree: drop `README.md`, `preview.png`, `CLAUDE.md`, `docs/`, `.github/`,
+  `.claude/`. The payload replays whatever is in the tree, so documentation and
+  agent scaffolding would land in every user's `~/.config/omarchy/plugins/<id>/`.
+  Keep `LICENSE`, and keep any asset the plugin's own code opens — a
+  `Service.qml` that installs `~/.local/share/applications/<app>.desktop` needs
+  that `.desktop` and its `icon.png` shipped beside it.
+- **Never ship the plugin's own `.gitignore`.** Inside the payload it governs the
+  IMAGE repo's index for that directory, so later additions there are silently
+  ignored and `git status` stays clean while the payload grows.
+- **Copy with `rsync -a`, not plain `cp`.** The plugin's `bin/*` and helpers must
+  keep their execute bit; a payload copy that loses it makes every `Process` that
+  runs them exit 127, with the plugin otherwise looking perfect.
+- **Prove the create path, not just the no-op.** On a box that already runs the
+  plugin every file reads `identical`, which only proves byte-equality with what
+  is running. Re-run the same plan against an empty home to prove a fresh
+  machine gets it:
+  `HOME=$(mktemp -d) HURUNAGUS_CONFIGS_DIR=$PWD/system_files/usr/share/hurunagus/config omarchy-hurunagus-configs --plan --no-theme`
+  → `create N, back up 0, leave 0 unchanged`, N = the plugin's file count, plus a
+  `create` for the payload's `shell.json`. The helper walks the payload
+  (`find … -type f -o -type l`), so a new plugin directory needs no registration
+  — only its entry in the helper's `#` inventory comment, in the same commit.
 
 ## A keybinding cannot be shipped. A menu row can.
 

@@ -169,6 +169,13 @@ large and the token must never reach stdout).
 - **`add-package-scm <project> --name <pkg>` takes the project as a positional**
   (same as `build-package <project> --name <pkg> --nowait`, which replies with the
   build URL and `Created builds: <id>`). `--webhook-rebuild on` is the writable field.
+- **Repointing an existing package is `edit-package-scm <owner>/<project> --name
+  <pkg>`, and its branch/tag/hash flag is `--commit`, NOT `--committish`** —
+  `--committish` answers `unrecognized arguments` (the substring in the API JSON
+  is `committish`; the CLI spells it `--commit`). `copr-cli edit-package-scm --help`
+  shows the accepted flags. When a tag build must actually carry new commits,
+  repoint `--commit v<ver>` on the SCM package before `build` — a bare rebuild of
+  the old `committish` emits the last release unchanged.
 
 - **Multi-package specs**: one spec can carry several packages plus a
   metapackage; the main package needs a non-empty `%files` (give it the
@@ -420,6 +427,21 @@ The tag-archive ritual (`Version:` bump → commit → `git tag` → `bin/spec-s
   re-tag rather than tagging the pin; and when a pin is already PUSHED and wrong, correct it
   with a FORWARD commit — amending a pushed commit makes the next push a divergence and it
   is refused again, which reads as a broken remote.
+- **Before submitting from `main`, prove the TAG archive carries the change**, not just the
+  working tree: `curl -sSfL <Source0 URL> | tar -xzO <name>-<ver>/src/<file> | grep -c
+  '<new symbol>'`. `bin/spec-sources` only proves the tarball unpacks and hash-matches;
+  this proves the file inside it is the version being released. Cheap, and it catches a
+  tag that was cut before the last feature commit.
+- **The concrete submit, as run for one of these app repos:** `git push origin main
+  v<ver>` → `bash bin/spec-sources` (fetches the tag archive, rewrites
+  `rpm/<app>.spec.sources`) → commit + push the pin → `python3
+  scripts/copr-submit.py <project> main rpm/<project>.spec` → watch it with `python3
+  scripts/copr-watch.py <owner> <project> <build-id>` as a BACKGROUND job (~6–7 min).
+  Read the SCM package's `source_dict` (`copr-cli get-package <owner>/<project> --name
+  <pkg>`) before choosing the committish: these app packages build the spec from `main`,
+  and the pin commit lands on `main` immediately after the tag, so `main` is what
+  resolves the new NEVRA. Do not blanket-switch to a tag committish just because the
+  bullet above offers one.
 
 ## RPM URL: read the repo metadata, never guess the path
 
@@ -472,6 +494,35 @@ Verify the artifact rather than trusting the build's "succeeded":
 - `gh api repos/<owner>/<repo>/hooks --method POST -f "config[url]=…" -f "config[content_type]=json" -f "events[]=create" -f "events[]=push" -F "active=true"`.
   The first delivery is a ping; `last_response.code == 200` proves the URL.
 
+### An app with nothing to compile
+
+A Quickshell/QML app (or any script-only app) has no `%build`, so its spec is
+files and links: `BuildArch: noarch`, `%autosetup` only, and an `%install` that
+copies the tree into `%{_datadir}/<app>` and creates what the runtime cannot:
+
+- **The interface-module links go in at install time**, relative, pointing at the
+  package that owns the shell's UI kit: `ln -s ../omarchy/shell/Ui
+  %{buildroot}%{_datadir}/<app>/Ui`. `/usr` is read-only at runtime, so the app
+  cannot make them itself, and an absolute target is what rpmbuild warns about
+  ("absolute symlink"). The repo-side launcher must create those links only when
+  its own directory is writable and exit with a clear message otherwise.
+- **A one-line door on PATH**: `/usr/bin/<app>` is `#!/bin/sh` +
+  `exec /usr/share/<app>/bin/<app> "$@"`, so the real launcher still resolves
+  its own directory and all its relative helper paths. rpmbuild's shebang
+  mangling rewrites it to `/usr/bin/sh` — harmless.
+- **`%check` has nothing to compile**, so spend it on `desktop-file-validate`,
+  `bash -n` over every shipped helper, and `test -f`/`test -L` on the tree: a
+  syntax error otherwise ships as a broken app instead of a red build.
+- **`Requires:` the package that owns the UI kit** (on the Fedora rebase,
+  `omedora`) plus the runtime tools the helpers call (`quickshell`, `mpv`, `jq`,
+  `curl`, `bubblewrap`, `iproute`, `socat`, `python3-dbus`, `python3-gobject`,
+  `wl-clipboard`). Requires are not resolved at build time, so this costs nothing
+  in COPR.
+- Prove the packaged tree before publishing: extract the RPM into a scratch
+  prefix, point `<prefix>/usr/share/omarchy/shell` at the real one, run the
+  payload's own `bin/<app>` and read its status verb — recipe in the `quickshell`
+  skill's `references/panel-plugin-to-app.md`.
+
 ## Verify the spec in a throwaway container first
 
 Build from the real tag tarball in a Fedora container, not in the host's dnf:
@@ -489,6 +540,12 @@ podman run --rm -v "$PWD":/src:ro -v "$SCRATCH:/rpmbuild" --security-opt label=d
     rpmbuild -bb --define "_topdir /rpmbuild" /rpmbuild/SPECS/<app>.spec'
 ```
 
+- **The container run proves `%check`, so it can be skipped when only the app's sources
+  changed**: if the spec is byte-identical to a release this same project already published,
+  running the suite on the host under the env `%ctest` pins
+  (`QT_QPA_PLATFORM=offscreen ./build/<tests>`) answers the same question, and COPR repeats
+  it anyway. Say in the report that the container spec build was skipped and why; run it
+  whenever the spec, BuildRequires or `%check` itself moved.
 - `mkdir -p` BOTH `SPECS` and `SOURCES`; copying into a missing `SPECS` fails with
   `cp: cannot create regular file '/rpmbuild/SPECS/': Not a directory`.
 - `%check` runs `desktop-file-validate` plus `QT_QPA_PLATFORM=offscreen ./bin/test`,
@@ -525,8 +582,19 @@ there layers a package on a bootc image.
 
 ## Image integration (the user's side)
 
-In `build_files/build.sh` there are TWO seams; pick by whether the repo should
-stay enabled on the host:
+In `build_files/build.sh` there are three seams; pick by whether the repo should
+stay enabled on the host and whether this is a first install:
+
+- **Ephemeral COPR arrays (what the flagship repo uses):** one name in each of
+  `EPHEMERAL_COPRS` and `EPHEMERAL_COPR_PACKAGES`. Both are installed as ONE
+  batched `dnf5 install`, with every repo enabled just for the transaction and
+  disabled afterwards so nothing on the host ever updates from them. This is the
+  "install list" the user means when he says add the app to the image.
+  **Publish the app's RPM before the name goes into the arrays.** That install is
+  unguarded, so a name whose COPR has no build fails the whole image build minutes
+  in, on a package name that looks like a typo. Adding a NEW name also changes the
+  base layer's install line, so a plain push build picks it up — the `fresh`
+  dispatch caveat below is only for a new VERSION of an app already in the list.
 
 - **Bulk list:** the app name in `EXTRA_PACKAGES` (installed in one
   `install_packages "${PACKAGES[@]}" "${EXTRA_PACKAGES[@]}"` at ~line 230) plus
@@ -552,6 +620,24 @@ stay enabled on the host:
 
 Never in `omarchy-base.packages` — that file is synced from the fork and would
 revert the addition.
+
+- **Shipping a NEW APP VERSION to the image needs a `fresh` dispatch, not a plain
+  push.** The app COPRs install in `build.sh`'s `base` phase, which layer-caches on an
+  unchanged build, and `phase_fresh` re-resolves only `omedora`/`omedora-settings` — so a
+  push build MAY silently ship the previous app version. To force it, dispatch the image
+  workflow with `fresh: true` (`gh workflow run build.yml -R <owner>/<image-repo> -f
+  fresh=true`), which passes `ALL_BUST` and rebuilds every layer. Never assume either way:
+  read `rpm -q <app>` off the built image (rung 3 of the verification ladder below).
+
+- **When the app REPLACES a shell plugin, three more edits ride the same commit**, and
+  they are the ones a name-only add forgets: delete the payload plugin directory
+  (`system_files/…/config/.config/omarchy/plugins/<id>/`), drop its `bar.layout` entry
+  (or `plugins[]` entry) from the payload `shell.json`, and give a no-bar-slot app a
+  reach on a fresh machine with a menu row (`"setup.<app>"` in the payload's
+  `extensions/omarchy-menu.jsonc` — never a keybind, because the payload must not own
+  `~/.config/hypr/bindings.lua`). The payload replay script's header list is its own
+  documentation of what it ships; update it too. The plugin→app conversion itself is
+  `omarchy-plugin-fedora-port`'s `references/plugin-to-app.md`.
 
 - **`dnf5 copr disable` leaves the repo file behind with `enabled=0`** (it does
   not delete it — that is `copr remove`). Expected, not a leak: reading the file
@@ -609,6 +695,13 @@ cheapest rung that answers the question:
    one grep proves the step ran, from which repo, at which version. Write the log
    to a FILE first: piping `gh run view --log` straight into `head`/`grep` can die
    on SIGPIPE and read as an empty log.
+   With the ephemeral arrays there is no per-app echo line: read the transaction
+   itself (`<app> noarch 0:<ver> … copr:copr.fedorainfracloud.org:<owner>:<app>`),
+   and read the `COPY system_files` file lines plus the `/etc/skel` seed lines to
+   confirm a payload entry landed AND was seeded. One finished log therefore
+   answers "installed" and "payload shipped". **The user stops a full-image
+   `podman pull` as unnecessary work** — default to this rung and rung 2, and pull
+   the multi-GB image only when he asks or a line here looks wrong.
 2. **A second host's dnf, for the artifact being installable** (`dnf5 --refresh
    --repofrompath … download`).
 3. **`podman pull` + a look inside, for what the published image really ships** —
@@ -657,16 +750,36 @@ podman run --rm --entrypoint bash ghcr.io/wegweg7979/hurunagus-hyprland:latest -
   after `+ podman image exists <image>:latest` when it died BEFORE the tag existed — nothing
   published, and it looks exactly like a real build failure. Same transient bug, same fix
   (re-run). Grep for `image not known` and `image exists` instead.
+  The same bug also has a **mid-build** shape that carries NO cache line at all, so a grep
+  for `cache` finds nothing: right after the base-image pull retries on a network `EOF`,
+  the build dies at an `ARG` step with `Error: identifier is not a container: preparing
+  container for next step: creating build container: <id>: image not known`, then the
+  guard's `+ podman image exists <image>:latest` → `+ exit 1`. Nothing published, and it
+  reads exactly like a real build failure — re-run and it goes green.
 - `podman pull` of a full bootc image can outlast a foreground tool call; run the
   pull-and-look-inside as a tracked background job and read its result when it lands.
+- **`scripts/verify-app-release.sh <build-id> <pkg> <version>` automates the ladder —
+  but pass the VERSION alone** (`0.1.8`, not `0.1.8-1`). Its rung 3 compares against
+  `%{version}`, so `0.1.8-1` FAILS with `the container has '0.1.8'` even though rung 2
+  already printed `installed: <pkg>-0.1.8-1.fc45` — a false alarm, not a bad build.
 
 - **Prove the FEATURE, not the version.** The NEVRA proves which release shipped, never
   that the new code did: run the app's own surface inside the container (its `--status`, or
   whatever flag the change added) and read the NEW line — a setting honoured under an env
   seam (`<APP>_<SETTING>=… <app> --status`) proves the branch even with no hardware to
   exercise it. For a Qt app, `strings | grep '<new UI text>'` finds NOTHING when that string
-  goes through `qsTr` (translation strings are stored UTF-16) — grep the UTF-16LE bytes, or
-  take the C++ symbols (`grep -i <newinvokable>`) as the cheaper signal.
+  goes through `qsTr` or `QStringLiteral` (both store UTF-16) — read the UTF-16LE strings
+  instead, and this is the whole proof when no container is wanted:
+
+  ```bash
+  rpm2cpio <app>-<ver>.rpm | cpio -i --to-stdout --quiet ./usr/bin/<app> > app.bin
+  strings -el app.bin | grep -E '<new UI text>|<new family or symbol>'
+  ```
+
+  Every string the change added (`Autoplay: on`, a font family, a key-list row) prints from
+  the shipped binary, which is stronger than the NEVRA and needs neither a container nor a
+  display. Plain `strings`/`grep -a` over the same file finds nothing and reads as "the
+  feature did not ship".
 
 ### Traps hit while verifying the install in a container
 

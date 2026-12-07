@@ -118,9 +118,12 @@ Rules that make this safe:
 - GitHub-hosted runners start with an **empty podman store**. Without a
   persisted cache, splitting into stages does the same work with more layers:
   no CI gain.
-- The runner's podman is 4.9-era buildah: **no `--cache-to`**, so registry
-  layer caching is unavailable. Gate the flags on capability so local builds
-  use them and CI silently does not:
+- *Corrected 2026-12-02:* the GitHub `ubuntu-24.04` runner's podman DOES carry
+  `--cache-to` — the image workflow really pushes a registry layer cache to
+  `ghcr.io/<owner>/<image>` (`BUILD_CACHE_REF` + `BUILD_CACHE_PUSH=1`, visible in
+  the run log as `--cache-from … --cache-ttl 336h --cache-to …`). Keep gating the
+  flags on capability anyway, so a host that lacks them skips the cache silently
+  instead of failing:
 
   ```bash
   if [[ -n "${BUILD_CACHE_REF:-}" ]] && podman build --help 2>/dev/null | grep -q -- '--cache-to'; then
@@ -189,10 +192,11 @@ exists.
   its own build arg — `references/build-times-and-layer-cache.md` has the
   Containerfile, the phased `build.sh` shape, the freshness policy and the
   ARG-bust verification.
-- **A staged build alone does NOT speed CI up.** GitHub runners start with an
-  empty podman store and the runner's podman has no `--cache-to`, so stages only
-  pay off for local `just build` reruns until a cache is persisted. Forecast the
-  CI delta as the rechunk removal and say so out loud.
+- **A staged build alone does NOT speed CI up — the registry cache is what
+  carries it across runs.** GitHub runners start with an empty podman store, but
+  the workflow now pushes/pulls a layer cache to GHCR (`--cache-to`/`--cache-from`),
+  so stages pay off for CI too once that cache exists. Even so, forecast the CI
+  delta as the rechunk removal and say so out loud.
 - Keep the no-arg invocation equivalent to "all phases" so a workstation
   `just build` behaves exactly as before, and assert the moved phase bodies are
   byte-identical to the original line ranges rather than eyeballing the diff.

@@ -24,6 +24,9 @@ Use this skill when the user asks to:
 - Debug a Quickshell QML config (hot-reload, IPC, logging, QML debugger)
 - Build or extend an Omarchy **panel plugin** (a full-screen board summoned by a
   keybind) — see the panel-plugin section below
+- Turn an existing Omarchy plugin — panel, bar widget or `service` — into a
+  **standalone app** (own window, own launcher, no bar item) — see "Turning a
+  panel plugin into a standalone app"
 - Write QML for a status bar, system tray, MPRIS media player, or lockscreen
 
 ## Quick Reference
@@ -211,6 +214,74 @@ and the shell source to read for the full contract:
   open a board whose state you don't know — `toggle` on an already-open panel
   hides it.
 
+## Turning a panel plugin into a standalone app
+
+When a plugin should stop being a bar item and become an app (own window, own
+launcher entry), keep it a Quickshell config and give it a **config root**:
+`shell.qml` with `ShellRoot` + an `IpcHandler` (`raise`/`quit`/`status`) + the
+panel opened in `Component.onCompleted`. Full recipe with code, launcher and
+test-suite conversion: [`references/panel-plugin-to-app.md`](references/panel-plugin-to-app.md).
+Rules that decide the shape:
+
+- **`qs.Commons` / `qs.Ui` resolve against the config root, not
+  `/usr/share/omarchy`.** Symlink the installed `shell/Commons` and `shell/Ui`
+  into the repo, gitignore them, recreate them in the launcher (honouring
+  `OMARCHY_SHELL_DIR`). Copying freezes the app off-theme; the symlink keeps it
+  on the live theme.
+- **Quit, don't hide.** `dismiss()` ends in `Qt.quit()` and the window carries
+  `onClosed: dismiss()`; a funnel that only hides leaves an invisible process
+  with audio still playing.
+- **`FloatingWindow` is a plain xdg-toplevel** (class `org.quickshell`, bare
+  `import Quickshell`) and Hyprland tiles it like any app. Do not re-add a
+  float/center rule to make it look like the panel it came from; a window that
+  arrives floating is usually the plugin's rule still live in the running
+  compositor.
+- **Grep helpers before deleting `manifest.json`** — scripts read `.version`
+  from it for their User-Agent and fail silently without it (empty lists, clean
+  log). Replace with a small `app.json`.
+- **Install under `$HOME` only** on a bootc/immutable host; `.desktop` `Exec=`
+  should be the installed absolute path, and `StartupWMClass=org.quickshell`
+  makes the launcher and taskbar match the window.
+- **One-instance via `quickshell list --all` + `quickshell ipc call <app> raise`**
+  (dispatch `focuswindow title:^(…)$`). Unknown IPC targets exit 0, so pair the
+  real call with a bogus target when proving it works. Instances are keyed by
+  **config path**, so a dev checkout and an installed copy are two separate
+  apps with the same title: each launcher reaches only its own, and a `quit`
+  from the other path leaves the window up while printing success. Two tiled
+  same-title windows is the tell. Recipe plus the keybind check:
+  `references/panel-plugin-to-app.md` §6 and §9.
+- **Never name an IPC function `show`.** `quickshell ipc` parses a trailing
+  `show` as its own subcommand: `call <target> show` prints the target's
+  function list and **exits 0**, so a launcher that raised nothing reads as a
+  success. Call `open`/`raise` instead, and treat a function listing on stdout
+  as the failure it is.
+- **A converted overlay has to hand over the keyboard.** The plugin relied on
+  `WlrLayershell.keyboardFocus: Exclusive`; a toplevel gets focus from the
+  compositor, and the nav `FocusScope` inside it still needs it —
+  `Qt.callLater(function() { keyScope.forceActiveFocus() })` after showing, or
+  the arrows and `/` go nowhere. The scrim and click-outside-to-close go with
+  the layer surface: they express "overlay", not "window".
+- **Check whether the plugin also ships in the image payload.** On a bootc host
+  the payload copy and its `shell.json` entry return after every replay, and a
+  plugin `Service.qml` rewrites `~/.local/share/applications/<app>.desktop` at
+  every shell start — so the installed app's entry silently reverts. Name that
+  when installing, and leave the payload edit for the image build.
+- **Retiring the plugin is its own step, and a safe one.** `omarchy plugin
+  disable <id>` edits `shell.json` through the running shell
+  (`shell setPluginEnabled`), so the bar stays up and only the item disappears;
+  the plugin directory stays on disk, nothing is deleted. Its own teardown is
+  marker-scoped, so the app's installed launcher entry (no marker line) survives.
+  Confirm all three: `omarchy plugin list --json` → `enabled:false`,
+  `omarchy-shell <target> status` → `Target not found.`, and the `.desktop` still
+  naming the app. Recipe: the reference's §7, "Retiring the plugin".
+- **A `service` plugin needs its target taken back**, not just a window: every
+  in-tree `omarchy-shell <target> …` call has to be repointed at the launcher,
+  and the plugin's own updater has to become `git pull` in the checkout. See the
+  reference's "When the plugin was a service".
+- **Verify through the app's own IPC `status()`, not pixels**, plus
+  `hyprctl clients` — a window that maps but renders nothing is the failure mode
+  here, and it is usually a helper that exited early.
+
 ## Guidelines
 
 ### Do
@@ -235,3 +306,4 @@ and the shell source to read for the full contract:
 - [GitHub source](https://github.com/PlusieursFr0mage/quickshell) — reference implementation (separate from omedora's build)
 - `templates/minimal-bar/` — copy-paste minimal bar config (`shell.qml`) to run with `qs -c mybar`
 - `references/omarchy-panel-plugin.md` — Omarchy panel-plugin skeleton + reusable console components
+- `references/panel-plugin-to-app.md` — forking a panel plugin into a standalone app (config root, `qs.*` links, quit-on-close, single instance, launcher)

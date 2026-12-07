@@ -95,11 +95,23 @@ fork the image's Hyprland + command-suite source (dropping `agaspar/omedora-4`):
    workflow header comment names it. Grep the whole tree for the old owner
    (including `.spec` distributor strings and test fixture JSON) before
    committing the rename.
-4. **The gateway is a secret, not a config.** `copr-build.yml` writes
+4. **The gateway is a secret, not a config — and a STALE secret fails the
+   register step with no visible error.** `copr-build.yml` writes
    `COPR_API_TOKEN` (the full `[copr-cli]` block) into `~/.config/copr` on the
-   runner. There is no working token in this environment - the user generates
-   it and adds it as a repo secret. Never handle or request the token value.
-   Generating it needs NO copr-cli: the web API page
+   runner. The local `~/.config/copr` here DOES hold a working token
+   (`copr-cli whoami` answers the owner), so the workflow's copy can be stale
+   even though the local one is fine — a token rotation without a secret
+   re-sync kills exactly the workflow path. Symptom: the register step prints
+   `==> <pkg>: FAILED to register` and exits 1 because BOTH `add-package-scm`
+   and `edit-package-scm` auth-failed; the step swallows copr-cli's stderr
+   (`>/dev/null 2>&1`), so the real error never reaches the log — you must
+   reproduce the copr-cli call locally to see it. Diagnose BEFORE asking the
+   user for a new token (this has cost them two rotations in one day): if
+   `copr-cli whoami` works locally, the token is fine and the fix is a resync,
+   not a rotation — `gh secret set COPR_API_TOKEN -R <owner>/<repo> < ~/.config/copr`
+   (the secret is the FULL `[copr-cli]` block, exactly the local file), then
+   re-dispatch. Only when `whoami` ALSO fails is a new token the answer.
+   Generating a token needs NO copr-cli: the web API page
    (`copr.fedorainfracloud.org/api/`) has a "Create API token" button; clicking
    the resulting row reveals the whole `[copr-cli]` block to copy as the
    secret. If that page shows no button/block and the user just made a Fedora
@@ -233,6 +245,8 @@ Two traps hit while seeding `wegweg7979/omedora-4` empty and building the full s
 2. **COPR builds the whole requested set in PARALLEL → deep intra-stack BuildRequires race.
    `hyprland.spec` BuildRequires `pkgconfig(aquamarine)`, `hyprcursor >= 0.1.13`, `hyprwire` — those were still compiling when hyprland started, so it failed with "No match for argument: pkgconfig(...)" in under a minute (fast-fail, not a compile error). A fresh project has none of the stack prebuilt, so the first full build always races the deep chain** (glaze→protocols→utils→scanner→lang→graphics→wire→cursor→aquamarine→toolkit→hyprland→…). Fix is a **re-dispatch of only the failed leaves, in dependency order, after their `-devel` deps are green** (e.g. `hyprtoolkit hyprland hyprland-guiutils`, then `hyprland-guiutils` alone once toolkit lands). Also: `hyprland-no-session` is NOT a separate package — it's a subpackage of `hyprland.spec`, so building hyprland satisfies the image's `omedora` Requires. Confirm each package's LATEST build is green (old race-attempt failures linger in the Builds list and inflate the failed count).
 
+   Wave-ordering, measured live: **one dispatch submits the whole list in PARALLEL (`--nowait`), so staging the wave means separate sequential dispatches — root alone first, wait for green, then its dependents.** The `hyprtoolkit 0.6.0` pull failed exactly this way: it BuildRequires `pkgconfig(aquamarine) >= 0.15.1`, and aquamarine 0.15.1 was bundled in the SAME skipped XR commit as hypxrland/hyprshare — so the fork had the dependent but not the root. A policy-skipped commit cluster (XR, hyprpad) can hide a NON-XR core dependency of the accepted set: **before dispatching, grep the accepted specs' BuildRequires against what the skipped commits' spec diffs provide; hand-apply just the missing root spec (aquamarine + its dependent-rebuild spec, e.g. hyprland Release bump), skip the XR files, commit, push, THEN dispatch root → dependents in order.** The `-devel`-deps-green condition is per WAVE: the root must read `succeeded` (and be published) before the next wave is even submitted.
+
 3. **Don't name an RPM-owned helper dir after a real system binary.** The fork first shipped the immutable siblings as `bin/ostree/`, which installs a DIRECTORY at `/usr/bin/ostree` — but the system `ostree` RPM owns `/usr/bin/ostree` as a FILE (the ostree CLI), so installing `omedora` failed with "file /usr/bin/ostree ... conflicts with file from package ostree-...". COPR's mock build never reports it: it compiles the RPM in an isolated chroot WITHOUT the real ostree installed, so a dir named `ostree/` looks fine there.
    **Rule:** name immutable/dispatch sibling dirs to avoid real binaries. Renamed to `bin/omarchy-ostree/` (no `/usr/bin/omarchy-ostree` exists; matches the omarchy-* naming). `bin/fedora/` is safe (no system `/usr/bin/fedora`). Any dir that lives under `%{_bindir}` where a system binary shares its name is a latent file/dir conflict — only surfaces at image-install time, not in mock.
 
@@ -250,6 +264,23 @@ Two traps hit while seeding `wegweg7979/omedora-4` empty and building the full s
     - **Stale-metadata false alarm — pass `--refresh`, always.** A fresh `--setopt=cachedir=<scratch>` does NOT imply fresh metadata: a brand-new scratch cachedir with no `--refresh` served the OLD NEVRA for both packages minutes after their builds read `succeeded`, while the same command with `--refresh` (and `copr-verify-payload.sh`, which resolves the newest itself) already showed the new `git<sha>`. So `--refresh --latest-limit=1` is the fixed shape, and a read taken without `--refresh` proves nothing in either direction. If `--refresh` still serves the old NEVRA while the build page says `succeeded`, wait a few minutes and re-query rather than concluding the build failed.
     - **A push that built nothing shows up as NO new workflow run** because `on.push.paths:` silently filters it — and that filter applies to PUSH events ONLY. **A MANUAL `workflow_dispatch` IGNORES `on.push.paths` and always triggers** (verified 2026-11: an `etc/fastfetch/config.jsonc`-only push auto-built nothing, then a manual dispatch with an explicit `omedora omedora-settings` list ran and published it). So when an `etc/`-only push doesn't auto-build, the reliable escape hatch is a manual dispatch with the explicit package list — it WILL run. The dispatch's own failure mode is a BLANK input building nothing (empty spec diff, gotcha #1), NOT failing to trigger. After ANY push that should change a package, confirm a workflow run exists for that sha (`https://api.github.com/repos/<owner>/<repo>/actions/workflows/copr-build.yml/runs`) before waiting on build/publish; if only non-`etc` payload paths changed it should auto-fire, if only `etc/` changed dispatch it manually.
     - **Polling the GitHub Actions API unauthenticated to watch a build RAMPS INTO the 60/hour rate limit fast — switch the watcher to registry probes once the run is confirmed running.** A background watcher sleeping only 45-90s between `curl https://api.github.com/repos/<owner>/<repo>/actions/runs?...` calls exhausts the unauthenticated limit (60 /hr) within minutes; the API then returns `{"message":"API rate limit exceeded ..."}` (note: the JSON also carries an inner parse-breaking control char, so a naive `json.loads` throws "Invalid control character" and you can mistake it for a malformed payload). The build is what matters, not the API — once the workflow run is in_progress, verify via the registry instead: `skopeo inspect --no-tags docker://ghcr.io/<owner>/<repo>:latest | jq -r .Digest` to confirm a NEW digest landed, then `podman run --rm <img> sh -c 'rpm -q <pkg>'` for the `…git<sha>` NEVRA / `grep` the baked config. The GitHub API is only needed to *discover* a run exists; the registry is the reliable completion signal and costs no rate budget.
+
+## A build can sit `running` for hours: network-less buildroot + headless nvim
+
+`enable_net: false` projects (the default) have no DNS inside mock. A spec that
+runs `nvim --headless '+Lazy! sync' '+qa!'` then prints
+`fatal: unable to access … Could not resolve host: github.com` and **nvim does
+not exit** — it waits, so the build stays `running` indefinitely (no per-project
+`build_timeout`, no failure). Tell it apart from real work by the logs: a stuck
+build's `builder-live.log` mtime is frozen while `backend.log` only repeats
+`Checking for cancel request` every 5 s.
+
+Read those two logs from the results dir even while running:
+`https://download.copr.fedorainfracloud.org/results/<owner>/<proj>/<chroot>/<id>-<pkg>/`
+(`builder-live.log`, `backend.log`; `build.log` appears only when finished).
+Fix: `copr-cli modify <owner>/<proj> --enable-net on` (`edit` is not a copr-cli
+subcommand) and resubmit — `copr-cli build-package <owner>/<proj> --name <pkg>`
+takes it to both chroots, ~4 min. Cancel the hung one first (`copr-cli cancel <id>`).
 
 ## Which commit a build actually carries (and how to read a submission)
 

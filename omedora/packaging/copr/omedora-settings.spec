@@ -282,6 +282,14 @@ install -Dpm644 icon.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/omar
 # Fedora; all marked %%config(noreplace) so user edits survive upgrades.
 # ---------------------------------------------------------------------------
 install -Dpm644 etc/fastfetch/config.jsonc %{buildroot}%{_sysconfdir}/fastfetch/config.jsonc
+# speech-dispatcher output module for the Azure neural voice that `omarchy read`
+# and `fleetmsg send -u` speak through. A new, unowned path, so the module config
+# is owned here. The AddModule/DefaultModule registration has to go in
+# /etc/speech-dispatcher/speechd.conf, which the speech-dispatcher package owns —
+# this package does not touch owned /etc files, so the image bakes that one line
+# (build_files/build.sh) instead of a scriptlet rewriting it on every box.
+install -Dpm644 etc/speech-dispatcher/modules/edge-tts.conf \
+  %{buildroot}%{_sysconfdir}/speech-dispatcher/modules/edge-tts.conf
 # Env bootstrap for system login shells (sources OMARCHY_PATH/PATH setup).
 install -Dpm644 etc/profile.d/omarchy.sh %{buildroot}%{_sysconfdir}/profile.d/omarchy.sh
 # sudoers drop-ins (0440 per sudoers convention; /etc/sudoers.d owned by sudo).
@@ -453,6 +461,7 @@ desktop-file-validate %{buildroot}%{_datadir}/wayland-sessions/omedora.desktop
 # /etc drop-ins.
 %dir %{_sysconfdir}/fastfetch
 %config(noreplace) %{_sysconfdir}/fastfetch/config.jsonc
+%config(noreplace) %{_sysconfdir}/speech-dispatcher/modules/edge-tts.conf
 %{_sysconfdir}/profile.d/omarchy.sh
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-dns
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-passwd-tries

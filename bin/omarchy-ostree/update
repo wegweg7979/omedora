@@ -17,7 +17,8 @@
 #
 # Seams for tests:
 #   OMEDORA_UPDATE_DRIVER  the image-apply command (default: ujust update if
-#                          ujust exists, else bootc upgrade)
+#                          ujust exists, else rpm-ostree upgrade when rpm-ostree
+#                          is there, else bootc upgrade)
 #   OMEDORA_UPDATE_MISE    0/1 to run the mise step (default 1)
 #   OMEDORA_UPDATE_FLATPAK 0/1 to run flatpak user/system update (default 1)
 
@@ -27,20 +28,44 @@ echo -e "\e[32m\nApply system image update (immutable)\e[0m"
 
 # --- 1. apply the newest image ------------------------------------------------
 update_error=""
+
+# rpm-ostree BEFORE bootc, deliberately. rpm-ostree authenticates through
+# polkit, so the user sitting at the machine applies an image without sudo —
+# that is what ublue's own `ujust update` body runs (`rpm-ostree update`).
+# `bootc upgrade` has no polkit path at all and refuses outright when it is not
+# root: "Initializing storage: Preparing for write: Querying root privilege:
+# This command must be executed as the root user". Preferring bootc therefore
+# made `omarchy update` fail on every bootc host that has no rpm-ostree, and
+# on the hosts that have both it forced a password prompt for a step that did
+# not need one. bootc stays as the last resort, and that arm escalates below.
 if [[ -n ${OMEDORA_UPDATE_DRIVER:-} ]]; then
   update_cmd="$OMEDORA_UPDATE_DRIVER"
 elif command -v ujust >/dev/null 2>&1 && command -v bootc >/dev/null 2>&1; then
   # ublue-style images: ujust update already does rpm-ostree/bootc + flatpak +
   # distrobox in the right order for that image family.
   update_cmd="ujust update"
+elif command -v rpm-ostree >/dev/null 2>&1; then
+  update_cmd="rpm-ostree upgrade"
 elif command -v bootc >/dev/null 2>&1; then
   update_cmd="bootc upgrade"
 else
   update_cmd="rpm-ostree upgrade"
 fi
 
+# The one driver that cannot authenticate for itself. Everything else gets its
+# credentials from polkit (the seat's own user) or from the driver's own recipes.
+image_runner=()
+if [[ ${update_cmd%% *} == bootc && $EUID -ne 0 ]]; then
+  echo -e "\e[33mThe image update needs root on this host (bootc has no polkit path); asking for sudo.\e[0m"
+  if ! sudo true; then
+    echo -e "\e[0;31mNot authorized — the image update was skipped.\e[0m" >&2
+    exit 1
+  fi
+  image_runner=(sudo)
+fi
+
 echo -e "Running: $update_cmd"
-if ! bash -c "$update_cmd" 2>&1 | tee /tmp/omedora-image-update.log; then
+if ! "${image_runner[@]}" bash -c "$update_cmd" 2>&1 | tee /tmp/omedora-image-update.log; then
   update_error="image update failed (see /tmp/omedora-image-update.log); no migration ran"
 fi
 

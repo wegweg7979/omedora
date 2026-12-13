@@ -8,12 +8,18 @@
 
 Name:           aquamarine
 Version:        0.16.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        A very light linux rendering backend library
 
 License:        BSD-3-Clause
 URL:            https://github.com/hyprwm/aquamarine
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
+# Teardown order: ~CDRMBackend disconnected and reset each connector inside one
+# loop, so a later disconnect()'s modeset (commit -> restateConnectors) walked a
+# slot the destructor had already nulled -> SEGV_MAPERR at 0x68. That fired on
+# every SDDM greeter exit, so each login dumped a core. Disconnect all, then
+# clear; same shape as upstream main (hyprwm/aquamarine#383/#429/#430).
+Patch0:         aquamarine-teardown-disconnect-first.patch
 
 # https://fedoraproject.org/wiki/Changes/EncourageI686LeafRemoval
 ExcludeArch:    %{ix86}
@@ -67,6 +73,14 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Sun Dec 13 2026 omedora <noreply@omedora> - 0.16.0-2
+- Patch the segfault in ~CDRMBackend at session exit: it disconnected and reset
+  each connector inside one loop, so a later disconnect() ran commit() ->
+  CDRMAtomicRequest::restateConnectors() over a slot already nulled by the
+  destructor and died on SEGV_MAPERR at 0x68. Observed as a core dump from the
+  SDDM greeter's Hyprland on every login, on every box. Disconnect every
+  connector first, then clear the list (upstream main's shape;
+  hyprwm/aquamarine#383, #429, #430).
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0.16.0-1
 - Update to aquamarine 0.16.0, the version Omarchy 4.6 stable ships.
 - SONAME 14 -> 15: hyprland, hypxrland, hyprshare, hyprtoolkit and both

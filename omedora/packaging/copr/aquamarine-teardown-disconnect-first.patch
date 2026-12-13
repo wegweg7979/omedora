@@ -1,0 +1,21 @@
+--- a/src/backend/drm/DRM.cpp
++++ b/src/backend/drm/DRM.cpp
+@@ -383,11 +383,17 @@
+ Aquamarine::CDRMBackend::~CDRMBackend() {
+     stopCommitThread();
+ 
++    // Disconnect every connector BEFORE releasing any of them: a disconnect can run a
++    // modeset (commit -> restateConnectors) that walks this vector, and resetting a slot
++    // mid-loop leaves a null entry for the next disconnect to dereference. That is the
++    // SEGV_MAPERR at exit this patch fixes (hyprwm/aquamarine#383, #429, #430); upstream
++    // main has the same shape.
+     for (auto& conn : connectors) {
+         conn->disconnect();
+-        conn.reset();
+     }
+ 
++    connectors.clear();
++
+     if (rendererState.allocator)
+         rendererState.allocator->destroyBuffers();
+ 

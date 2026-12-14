@@ -36,6 +36,16 @@ run exists for that sha, watch it to a conclusion, then report what actually fir
 what did NOT: a disk build, a COPR build) — the user asked for the builds, so an omission
 left unnamed reads as a silent skip.
 
+**A background-watch turn cannot push, so plan the fix-and-push loop accordingly.** Turns
+started by a background process notification (a finished CI watcher, a completed build) run
+unattended: the sandbox refuses any command that writes to a remote repository
+("writes to a remote repository … leave the push for the user") and refuses `execute_code`
+entirely. The local half still works — read the failed log, edit, build, `git commit` — so
+the correct shape after a failed run is: fix, commit, verify locally, and END the turn with
+the commit sha plus one line asking for the push. Do not burn turns trying other routes to
+get the push out; the alternative is the user setting `approvals.unattended_mode: approve`
+for this profile, which is their call, not a workaround to invent.
+
 **A failed registry cache export must never discard a good image, and the build recipe now guards that itself.** `podman build` exits 125 for a cache-push failure (`failed pushing cache … locating image with ID …: image not known`) exactly as it does for a real build error, and the workflow then skips Tag/Push/Sign so NOTHING publishes — measured twice in two dispatches. The Justfile's `build` recipe therefore inspects its own tag after a failure: tag present means only the cache failed (warn, continue, publish), tag absent means a real failure (exit 1). So an image run that is dead on a cache error now means the GUARD is missing from the Justfile — re-running is the fallback, not the fix. Verify such a guard by faking `podman` (build exits 125; `image exists` 0 or 1) round both branches, and keep `just --unstable --fmt --check` plus `bash -n` on the extracted recipe body green before pushing it.
 
 **Never `rm -rf` a checkout until its commits are proven to exist elsewhere.** A leftover

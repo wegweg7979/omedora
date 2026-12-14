@@ -67,6 +67,37 @@ Two traps this exposes:
   broken", go looking for a payload file the host has never had rather than for a bug — see
   `references/user-config-delta-capture.md`.
 
+### 1c. Dating an upgrade, and diffing what it actually carried
+
+"The recent upgrade improved X" is answered from three reads, never from the tag string:
+
+```sh
+# 1. checksums -- NOT the digests `rpm-ostree status` prints
+rpm-ostree status --json | python3 -c 'import json,sys
+for d in json.load(sys.stdin)["deployments"]:
+    print(d["checksum"], "booted" if d.get("booted") else ("staged" if d.get("staged") else "rollback"), d["version"], d["timestamp"])'
+# 2. the package delta between two RETAINED deployments
+rpm-ostree db diff <checksum-old> <checksum-new>     # Upgraded: / Added: / Removed:
+# 3. which boot ran which kernel
+journalctl --list-boots -o short-iso | tail -8
+for b in 0 -1 -2; do journalctl -b $b -k -o cat | grep -m1 'Linux version'; done
+```
+
+`rpm-ostree db diff` takes the **ostree commit checksum**; hand it the image digest a status line
+shows and it fails `Failed to load package list: … No such metadata object <digest>.commit`.
+The `latest.<date>-<sha>` date is the IMAGE BUILD date, not when this host received it, and the
+commit stamp can be inherited from the base (pitfall 16) — so date a change to a REBOOT via the boot
+list, not to the tag.
+
+Worked example: an upgrade the user dated "last week, before the 9th" was the `latest.20261208`
+deployment, booted Dec 8 17:18; `db diff` showed mesa/libva/libva-intel-media-driver/libdrm
+**identical** across every retained deployment and only `kernel-cachyos 7.3.7-2 → 7.3.8-1` plus the
+Hyprland wave (`hyprland 0.56.2 → 0.57.2`, `aquamarine 0.15.1 → 0.16.0`, which now links GLES3
+instead of desktop GL) — so a system-wide drop in GPU/CPU during video was the compositor's render
+path, not the decoder. "Mesa or kernel or?" is answered by the delta; an empty mesa row IS the answer.
+Reused advice for that class of question: probe `vainfo`, the loaded driver (`lspci -nnk`) and the
+GuC/HuC lines in `journalctl -kb` before blaming any package.
+
 ## 2. Did the desktop actually arrive? (the skel-adoption signature)
 
 An atomic rebase never seeds `/etc/skel` into an existing `$HOME`. "Rebase landed, omarchy desktop did

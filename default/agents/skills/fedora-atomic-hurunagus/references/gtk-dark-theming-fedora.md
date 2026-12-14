@@ -31,8 +31,62 @@ to *light* Adwaita. GTK4/libadwaita apps stay dark because they follow
   `QT_QPA_PLATFORMTHEME=gtk3` follow the same flag (Qt's `libqgtk3.so`
   subscribes to `notify::gtk-application-prefer-dark-theme`).
 
+- **The browser is a GTK3 victim too**: Brave and Chromium read dconf `gtk-theme`
+  for their own UI, so "Brave is light on a dark desktop" is this bug, not a Brave
+  setting — no policy file, no `--force-dark-mode`. Fix the key and restart the
+  browser; it reads the theme at startup.
+
 Working combination: dconf `gtk-theme=Adwaita`, `color-scheme=prefer-dark`,
 and `gtk-application-prefer-dark-theme=1` in `~/.config/gtk-{3,4}.0/settings.ini`.
+
+## Cause #2: ONLY flatpak (sandboxed) apps are light — there is no Settings portal
+
+Distinguish the two causes by WHICH apps are light. If native GTK2/3/4 apps are
+dark and every **flatpak** is light, the dconf/ini values are fine and the image
+is missing a Settings backend: `org.freedesktop.portal.Settings` is then absent
+from the bus, so no sandboxed app is ever told `color-scheme=prefer-dark`. Measured
+on desktop (lean, `20261211-0d4b5b0`): dconf `gtk-theme=adw-gtk3-dark`,
+`color-scheme=prefer-dark`, both `gtk-{3,4}.0/settings.ini` correct, yet
+
+```bash
+gdbus call --session --dest org.freedesktop.portal.Desktop \
+  --object-path /org/freedesktop/portal/desktop \
+  --method org.freedesktop.portal.Settings.Read org.freedesktop.appearance color-scheme
+# Error: … UnknownMethod: No such interface “org.freedesktop.portal.Settings”
+ls /usr/share/xdg-desktop-portal/portals/   # lean: no gtk.portal; flagship: gtk.portal
+rpm -q xdg-desktop-portal-gtk              # lean: not installed; flagship: 1.15.3
+```
+
+Victims are exactly the classes that ask the portal instead of reading dconf:
+libadwaita (Mission Center, most `org.gnome.Platform` flatpaks) and Electron
+(opencode desktop — its flatpak ships `patch-electron-desktop-filename`, so
+`nativeTheme.shouldUseDarkColors` comes from the portal). Native apps look right,
+which is why the report reads "only certain apps".
+
+Fix = one package in the lean manifest (`build_files/lean/packages/00-desktop.txt`,
+next to `adw-gtk3-theme`): `xdg-desktop-portal-gtk`. Verify the delta is one
+package before adding it — all 15 of its requirements (gtk3, glib2,
+gsettings-desktop-schemas, dbus, xdg-desktop-portal) were already present on the
+lean box, so it costs 469 KiB and pulls nothing. Do NOT reach for
+`xdg-desktop-portal-gnome` (needs GNOME) and do not "fix" it per-app with
+`flatpak override --env`; the portal is the only thing libadwaita and Electron
+both read.
+
+Its `gtk.portal` carries `UseIn=gnome`, which does NOT block Hyprland: a
+`hyprland-portals.conf` (payload/user) with `[preferred] default=hyprland;gtk`
+overrides UseIn, and hyprland's impl provides no Settings, so gtk is chosen. That
+same `…;gtk` is the FileChooser fallback — worth checking its named picker at the
+same time: desktop's user copy said `folio;gtk` and only `flea` is installed, so
+flatpak file dialogs had no backend at all. The canonical copy now ships in the
+payload (`system_files/usr/share/hurunagus/config/.config/xdg-desktop-portal/hyprland-portals.conf`,
+`FileChooser=flea;gtk`, `Secret=gnome-keyring`, `default=hyprland;gtk`) — the
+backend name must match a real `*.portal` in `/usr/share/xdg-desktop-portal/portals/`,
+and a hand-written $HOME copy drifts (that is how `folio` survived).
+
+After the image lands: reboot (or `systemctl --user restart xdg-desktop-portal`)
+and restart the flatpak apps — they read the portal at startup. Prove it with the
+`gdbus … Settings.Read` above returning `(<<uint32 1>>,)` and
+`(<<'adw-gtk3-dark'>>,)`, the exact values the flagship returns.
 
 ## Prove it by rendering pixels, not by reading settings
 
@@ -65,11 +119,25 @@ schema defaults — useful for isolating which of dconf/ini wins).
 
 ## Persistence
 
+**Check which omedora the box runs before choosing a route:**
+
+```bash
+grep -c omarchy-distro /usr/bin/omarchy-theme-set-gnome   # 0 = the Fedora fix is NOT in this build
+grep -n  'gtk-theme'  /usr/bin/omarchy-theme-set-gnome    # still "Adwaita-dark" on a dark theme
+```
+
+0 is the answer on `0.3.0~beta.1` and other omarchy-4 based builds: the repo fix
+below regressed out of the payload when omedora merged upstream 4.x, so on those
+boxes only route 1 exists and the hook must never retire.
+
 `/usr` is read-only, so do NOT patch `omarchy-theme-set-gnome` on the box. Two
 options, both `$HOME`-safe:
 
-1. **Hook (preferred, shipped to the user's box):**
-   `~/.config/omarchy/hooks/theme-set.d/20-gtk-dark` — theme hooks run *after*
+1. **Hook — the live route, and it ships in the image payload:**
+   `hurunagus-hyprland/system_files/usr/share/hurunagus/config/.config/omarchy/hooks/theme-set.d/20-gtk-dark`
+   (the payload is replayed into `$HOME`, so every box gets it and a box themed
+   before `adw-gtk3-theme` existed is repaired on its next switch; run it by hand
+   once to repair immediately). Theme hooks run *after*
    `omarchy-theme-set-gnome` inside `omarchy-theme-set`, so it re-asserts the
    working values on every theme switch (`omarchy hook theme-set <slug>` runs
    every non-`.sample` file in the dir; no install step, just place the file).
@@ -192,9 +260,12 @@ the modern equivalent … Skip until omedora has a GTK theming story on Fedora".
   dnf entries need `names`).
 - **Shipping order**: omedora push (payload + map) → COPR rebuild `omedora` +
   `omedora-settings` → image repo commit (its own `fedora.toml` copy) → image
-  build/rebase. The user's own `theme-set.d` hook is now **self-retiring**: it
-  exits when the INSTALLED script contains `set_gtk_setting`, so once the image
-  carries the fix the hook goes quiet on its own.
+  build/rebase. A `theme-set.d` hook that exits when the INSTALLED script contains
+  `set_gtk_setting` is **self-retiring only where that fix is really in the build**:
+  check the marker (`grep -c set_gtk_setting /usr/bin/omarchy-theme-set-gnome`)
+  before trusting it — on omarchy-4 based builds the fix is absent, so such a hook
+  retires against a script that still writes `Adwaita-dark` and the symptom returns
+  on the next theme switch.
 - Light mode is deliberately left on upstream's `Adwaita` (the two relocated
   upstream lines stay one, not two): parity for light themes needs a second
   allowlisted relocation, so it waits for the user to ask for it.

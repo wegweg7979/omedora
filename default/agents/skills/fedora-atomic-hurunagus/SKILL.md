@@ -20,6 +20,31 @@ This skill covers the user's (wegweg7979 / hurunagus) workflow:
 3. Automating builds with Just + GitHub Actions
 4. Producing bootable disk images with bootc-image-builder
 
+Unattended-update policy (the base's own reboot timer, and how a drop-in changes
+it) plus how to prove a shipped unit/drop-in is really inside the published
+image: `references/update-policy-and-image-verification.md`.
+
+Desktop speech / TTS (which engines are real on Fedora, exact sample-generation
+commands, how it wires into speech-dispatcher): `references/speech-tts.md`.
+Cloud drives (rclone Google Drive + iCloud Drive mounts, the TWO independent
+iCloud credentials and their monthly health watchdog):
+`references/rclone-cloud-mounts.md` + `scripts/icloud-health.sh`.
+
+**Two Containerfiles, two build scripts.** `Containerfile` runs
+`build_files/build.sh`; `Containerfile.lean` runs `build_files/lean/build.sh`. A
+build-time step (venv, download, config registration) added to one reaches one
+image line only — the other still copies `system_files/`, so it ships the payload
+with nothing behind it and the build is green. Mirror the step in both and say so
+in a comment. Same trap for packages: one the flagship gets transitively (orca
+pulling speech-dispatcher, say) is absent on lean, so name it in
+`build_files/lean/packages/*.txt` and guard any edit to a file it owns — a missing
+config is a warning, never a failed build. Verify a build by grepping its log for
+the step's own output, not by its green tick.
+
+Adding a command or a keybind to the omedora fork (filename = route, metadata block,
+`o.bind` table vs string, chord-conflict test, and the /etc-ownership and COPR-trigger
+rules): `references/omedora-commands-and-keybinds.md`.
+
 ## Before a rebase: pin and tag
 
 - `rpm-ostree` has no `pin` — pin with `ostree admin pin booted` as root (`-u` undo), check `Pinned: yes`.
@@ -71,6 +96,13 @@ commit stamp and can look older than the deployment they replace. Read
 `references/versioning-and-update-safety.md` before diagnosing a bad upgrade or before
 touching the version label, tag scheme or rechunk policy.
 
+**"Which upgrade changed behaviour X?" is answered with `rpm-ostree db diff` between two
+deployment checksums** (from `rpm-ostree status --json`, never the `sha256:` container
+digest), plus `journalctl --list-boots` → `-b <n> -k | grep 'Linux version'` to attach each
+change to the boot that ran it. `rpm -qa --last` times inside one deployment are layer
+order, not history. Attribution table for graphics/decode symptoms:
+`references/fleet-hardware-and-codecs.md`.
+
 ## When to Use
 
 Use this skill when the user asks to:
@@ -118,10 +150,10 @@ without touching the live session:
 - `references/justfile-recipes.md` — key Just build recipes
 - `references/installer-iso-variant-selection.md` — **load before promising a "choose which distro at install time" installer, or changing how `disk_config/*.toml` boot/ISO behaviour works**: Anaconda has no UI for the bootc image (kickstart only), what BIB's `anaconda-iso` actually generates (ONE boot entry, `/osbuild.ks` at the ISO root, payload at `/container`, boot config in TWO places incl. a FAT `efiboot.img`), how to read all of it out of `output/manifest-iso.json` without building, the F45 `bootc` kickstart command and its conflict with BIB's auto-added `ostreecontainer`, mkksiso's add-a-file-but-not-an-entry limit, image-builder `generic-iso`'s native `iso.yaml` menu, the anonymous-pull probe for the variant images, the priced option table (repacked menu / per-variant ISOs / live picker / first-boot rebase), and the repo traps (Justfile legacy `iso` vs CI `anaconda-iso`; Network module off while `%post` switches to the registry).
 - `references/byte-identity-audit.md` — **load before touching an upstream-owned omedora file, or when asking "is the port still additive-only?"**: the audit SKIPS with an `ok` when the pin tag is absent (the tag lives in the PARENT repo, so a normal clone AND the L1 CI job both skip it — a green run proves nothing), the read-only `git fetch --depth=1` that makes it real, why `OMEDORA_BASE_TAG=HEAD` is the fast loop and what it cannot tell you (it diffs your change against your own last commit), the measured state (128 files with undocumented deletions: 118 pruned command families + 10 edited in place), and the ALLOW-vs-CARRIED authoring rules with the exact-line and quoting traps. Also covers retiring an upstream FILE as a documented divergence.
-- `references/gtk-dark-theming-fedora.md` — **load when the user reports light dialog boxes / light GTK apps on a hurunagus box**: omedora's `omarchy-theme-set-gnome` sets dconf `gtk-theme=Adwaita-dark`, which GTK 3.24 cannot resolve as a theme name (it derives `Adwaita-dark-dark` and silently falls back to LIGHT Adwaita) while GTK4/libadwaita stays dark; dconf's key overrides the `gtk-3.0/settings.ini` value, reading `gtk-theme-name` off `Gtk.Settings` proves nothing, and the same name leaks into Flatpaks via xdg-desktop-portal-gtk and into Qt via `QT_QPA_PLATFORMTHEME=gtk3`. Carries the offscreen-pixel verification probe, the `theme-set.d` hook that re-asserts `Adwaita` + `prefer-dark` after every theme switch (theme hooks run AFTER `omarchy-theme-set-gnome`), and the repo-side fix for a future image build.
+- `references/gtk-dark-theming-fedora.md` — **load when the user reports light dialog boxes / light GTK apps on a hurunagus box**: omedora's `omarchy-theme-set-gnome` sets dconf `gtk-theme=Adwaita-dark`, which GTK 3.24 cannot resolve as a theme name (it derives `Adwaita-dark-dark` and silently falls back to LIGHT Adwaita) while GTK4/libadwaita stays dark; dconf's key overrides the `gtk-3.0/settings.ini` value, reading `gtk-theme-name` off `Gtk.Settings` proves nothing, and the same name leaks into Flatpaks via xdg-desktop-portal-gtk and into Qt via `QT_QPA_PLATFORMTHEME=gtk3`. Carries the offscreen-pixel verification probe, the `theme-set.d` hook that re-asserts `Adwaita` + `prefer-dark` after every theme switch (theme hooks run AFTER `omarchy-theme-set-gnome`), and the repo-side fix for a future image build. Also **cause #2, the flatpak-only variant**: when EVERY SANDBOXED app is light while native GTK apps are dark, the image simply has no Settings portal (lean lacked `xdg-desktop-portal-gtk`, so `org.freedesktop.portal.Settings` is UnknownMethod and libadwaita/Electron apps never learn `color-scheme`) — one 469 KiB package, with the gdbus one-liner that tells the two causes apart.
 - `references/agents-skills-shipping.md` — **load before editing anything under an omedora checkout's `default/agents/skills/`**: those files ship via the `omedora-settings` RPM and `omarchy-provision-user` symlinks them into six agent skill dirs on every hurunagus host, so the skill text is what agents actually follow; the byte-identity additive-only rule for upstream files (and how to generate the `ALLOW` blob from `git diff` when the pin tag is absent and the audit self-skips), why a wrong upstream line must be replaced in place rather than corrected in an appended section, the three per-distro commands an Arch-only skill always gets wrong, and the static L1 gate + explicit CI step pattern that stops a rebase from reverting it.
 - `references/github-actions.md` — GitHub Actions CI/CD workflow patterns: the image repos' two-workflow split, plus CI for a repo that is NOT an image build (lint + test jobs, action SHA pinning, running shellcheck locally before CI sees it) Also absorbs SKILL.md's *GitHub Actions patterns* section.
-- `references/kernel-swap-and-omarchy-kernel.md` — swapping a custom kernel into an atomic image (the proven silverblue custom-kernel module mechanics to port into build.sh) + building the Omarchy `linux-omarchy` kernel for Fedora (Arch-only source, no existing Fedora RPM, COPR spec/plan) + where the user's repos live on disk.
+- `references/kernel-swap-and-omarchy-kernel.md` — swapping a custom kernel into an atomic image (the proven silverblue custom-kernel module mechanics to port into build.sh) + building the Omarchy `linux-omarchy` kernel for Fedora (Arch-only source, no existing Fedora RPM, COPR spec/plan) + **the keep-or-drop decision, measured: what stock Fedora's kernel already sets (HZ 1000, sched_ext, BFQ, no BORE), `preempt=full` as a BOOT ARG delivered via `/usr/lib/bootc/kargs.d/*.toml` rather than a fork, why x86_64-v3 on the kernel is noise, the real price of forking Fedora's spec (you become the kernel distributor), and the one `dracut -f` that must stay when the swap goes or the plymouth splash regresses** + where the user's repos live on disk.
 - `references/secure-boot-signing.md` — **load before signing a custom kernel, promising Secure Boot support, or verifying a signed kernel**: what the chain actually requires on this image family (measured: shim is MS-signed and embeds `fedoraca`, Fedora's grub is dual-signed incl. a `fedoraca` signature, grub carries the `shim_lock` verifier, the CachyOS vmlinuz had no signature table, modules are already signed by the kernel's build-time key), the own-key + committed-cert + enroll-helper design, the traps (a build secret is invisible to the layer cache so signing needs its own layer; secrets vs build args; `podman run --secret` syntax differs from build's; SELinux blocks `$HOME` bind mounts), the per-machine MOK enrollment order, **the VM firmware pairing rules (plain OVMF has no SB support at all, so `mokutil` answers "This system does not support Secure Boot" — a firmware fact, never a helper bug; a secboot CODE paired with a keyless varstore hangs the kernel handoff; `virsh define` does not touch a RUNNING domain)**, and the OVMF mini-rig that proves accept/refuse without hardware. Probes: `scripts/sb-rig-mk-esp.sh`, `scripts/sb-rig-run-vm.sh`.
 - `references/user-config-delta-capture.md` — capturing the user's OWN look-and-feel/shell changes off a live box into a reapplyable image payload: baselines to diff against, the classification traps (upstream version drift, theme-generated files in `~/.config`, "absent from `/etc/skel`" ≠ "not a setting"), the agreed delivery shape, and **keeping the payload current across upstream major bumps** (migrations rewrite only the `$HOME` copy; replay only ever writes and never deletes). Probe: `scripts/config-delta.py`. Also absorbs SKILL.md's *Harvesting the user's own config onto the image* and *Hurunagus look-and-feel payload* sections.
 - `references/virtualization-host.md` — **load before promising a VM a LAN IP, when asked "is the RPM better than the flatpak?", or before proving an Arch/Omarchy-only app in a throwaway VM (that file carries the Omarchy VM-image route: preinstalled qcow2, no ISO install, rootless, SSH handed in through the firmware tables)**: the ordered diagnosis (host on Wi-Fi explains almost all of it — three-address framing means no bridge and no macvtap, ever; then session-mode libvirt being rootless), the macvtap recipe with its host↔guest caveat, the measured flatpak-QEMU facts (KVM + host-passthrough inside the sandbox, `/dev/vhost-net` usable, SLIRP cannot take `vhost=on`, extension AppStream version disagrees with the binary), which F45 package ships which modular daemon socket (`rpm2cpio` is the only reliable way to read them), why the default NAT network must be baked from `default.xml` + the autostart symlink, the gid and marker-guard traps in `add-default-user-groups.sh`, the measured 266-vs-276 MiB bake sizes, and the post-deploy checks that prove it.
@@ -137,7 +169,9 @@ without touching the live session:
 - `references/cloud-storage-mounts.md` — **load before promising a cloud drive in the file manager** ("can I mount Google Drive / iCloud in Nautilus?"): the probe that shows which cloud backends this gvfs/GOA build actually ships (Google Drive is NOT one of them — no `gvfsd-google`, no `libgdata` in any repo; iCloud never had a provider and has no file-level WebDAV), rclone as the delivery route (Fedora-repo package, backends verified by extracting the RPM, `drive` + `iclouddrive` confirmed present), the per-user systemd-unit + Nautilus-bookmark shape, the hard secrets rule for `rclone.conf`, the failure modes visible in the user's own shell history, and the `git log -S` false positive that hides where a removed package really lived.
 - `references/agent-skill-payload.md` — **load before editing any doc or agent skill the image delivers** (`/usr/share/omarchy/default/agents/skills/*`): the provenance chain (omedora `default/agents/skills/<name>/` → the `omedora-settings` RPM → `omarchy-provision-user` symlinks into ~/.agents, ~/.claude, ~/.codex, ~/.pi/agent, ~/.gemini/config and ~/.hermes/skills, so this agent's own `omarchy` skill IS the installed copy), the single edit location, the two constraints that shape the edit (the same RPM also serves mutable Fedora hosts, so write an `omarchy-distro` delta; byte-identity is additive-only with per-file ALLOW entries), the live route probes that beat reading the fork's intent (`OMARCHY_PKG_DRY_RUN=1 omarchy-pkg-add <pkg>`, `omarchy commands --json`, `omarchy-distro`, `rpm -q`), the claim classes the fork's shipped skill gets wrong on the immutable base, and the COPR-gated delivery cost.
 - `references/arch-only-app-portability.md` — **load before answering "how hard is this port?" for an Arch/Omarchy-only app** (OmaTools-style: a `.pkg.tar.zst`, a PKGBUILD, no Fedora packaging upstream): the five-step read-only triage (distro coupling lives in the BUILD GLUE, not the source — measured 4 `pacman` sites; price every dep with one `dnf5 repoquery` loop against the repos this host already has, with the F45 name mappings nobody should re-derive; the CARRIED-libraries licence rule that decides COPR-vs-own-repo for a bundled FFmpeg; verifying the desktop-integration seam (the Omarchy bar plugin's `shell.json`/`plugins/` path) on the user's real desktop; and the ambient requirements — PKGBUILD-derived version, unconditional Intel+AMD driver deps, unsigned package, no upstream spec).
-- `references/package-trimming.md` — **load before dropping anything from the bake set**: the seam decision (`EXCLUDED_PACKAGES` vs a `fedora.toml` `skip` entry, and why the wrong one aborts the migration queue), verifying against the RESOLVER output instead of the list text, keeping the vendored `build_files/fedora.toml` byte-identical, gating the menu row and appending into the SAME byte-identity ALLOW blob, size / `--whatrecommends` evidence for candidates, the `install_weak_deps=False` hammer with its `iw` and `glibc-langpack-en` caveats, what a trim does NOT do (no live uninstall), and the keep-list (`herdr`, fcitx5 core, podman).
+- `references/package-trimming.md` — **load before dropping anything from the bake set**, and for any "what does this box actually use / why is it so big" inventory: the seam decision (`EXCLUDED_PACKAGES` vs a `fedora.toml` `skip` entry, and why the wrong one aborts the migration queue), verifying against the RESOLVER output instead of the list text, keeping the vendored `build_files/fedora.toml` byte-identical, gating the menu row and appending into the SAME byte-identity ALLOW blob, size / `--whatrecommends` evidence for candidates, the `install_weak_deps=False` hammer with its `iw` and `glibc-langpack-en` caveats, what a trim does NOT do (no live uninstall), and the keep-list (`herdr`, fcitx5 core, podman). Also carries the **lean-line pricing ladder** — `fedora-bootc:45` (542 pkgs) vs `base-main` (1,376) vs the built flagship (2,253 / 8.73 GB), the block-by-block container measurement recipe, per-app deltas, and `omedora`'s hard `Requires` floor.
+- `references/lean-line.md` — **load for the `:lean` bootc-base image (or any "fedora + hyprland from scratch" ask)**: where the files live, the built numbers (1,447 pkgs / 5.79 GB vs 2,253 / 8.73 GB), what the bare base does NOT carry (name these explicitly), the three orphan-removal traps, the BIB `--rootfs`/config gotchas, and the session test that a container pass cannot replace. Working disk config: `templates/bib-smoke-config.toml`. Also carries the two checks that close every image change — reading a staged rebase's `upgraded/downgraded` diff (lagging-mirror artefact vs a real regression) and proving a package or payload file is inside the PUBLISHED image with `podman run --rm --entrypoint` on a delta pull.
+- `references/fleet-hardware-and-codecs.md` — **load before cutting firmware, promising hardware decode, answering "does X work on that box", or explaining "a recent upgrade improved/broke video decode or GPU+CPU usage"** (its closing section is the deployment-diff attribution procedure: ostree checksums not container digests, per-boot kernel mapping, why `rpm -qa --last` times prove nothing, why a whole-system symptom is the compositor/backend and never mesa on an Intel box, and the live `hyprctl` + log probes): the per-box census (CPU / GPU PCI id / VA driver / radios, incl. the Haswell pair and the mini's Realtek dongle), the read-don't-infer commands (`vainfo`, `ethtool -i`, `dnf5 repoquery --whatprovides '*/i965_drv_video.so'`), the two Intel VA generations with their REAL package names (`intel-vaapi-driver`, not the retired `libva-intel-driver`; `igt-gpu-tools` is what ships `intel_gpu_top`), the 11 decode profiles a Haswell actually exposes and the codecs it cannot do, and which firmware the bootc base carries vs which arrives only as a weak dep.
 - `references/pushing-a-work-branch.md` — **load before committing or pushing in any of the user's checkouts, or when saying what a push triggered**: per-repo git identity, remote-is-mine and local-only-vs-publish decisions, one workflow per push to `main`, force-push/squash etiquette and how to report a run id.
 - `references/adding-a-package.md` — **load when the task is "add X to the image", when pricing that change, or when deciding whether a `|| true` is sanctioned**: the never-layer rule in full, what genuinely needs no image (flatpaks, `~/.local/bin`, `/etc` drop-ins, per-user installers as first-login units), `build.sh` vs `fedora.toml` vs COPR, the item-by-item plan the user expects, and the sanctioned tolerances (cliamp, `install-system-flatpaks.sh`, `enable_unit`).
 - `references/driving-the-live-desktop.md` — **load before launching, screenshotting or proving any GUI app on these boxes, locally or over ssh**: the env the compositor exports, reading it off `/run/user/<uid>/` on a fleet box, `systemd-run --user` for a real session bus + audio, `hyprctl -j clients` as the window proof, and the rules that keep the user's live desktop untouched.
@@ -337,6 +371,80 @@ The user has two main patterns:
 - Install packages: `dnf5 -y install <packages>`
 - Disable COPR after install: `dnf5 -y copr disable <owner>/<repo>`
 
+### Shipping a system-wide yt-dlp plugin (PO token provider)
+
+yt-dlp does **not** search `/usr/share` for plugins, so a plugin installed there is
+on disk and never loaded. What works, and is what the image now does for
+`bgutil-ytdlp-pot-provider` (the BotGuard PO-token minter):
+
+- binary to `/usr/bin/bgutil-pot` (Rust port, `jim60105/bgutil-ytdlp-pot-provider-rs`,
+  pinned v0.8.1 + sha256; glibc + openssl only, so no extra package **except**
+  `openssl3-libs`: Fedora 45 ships OpenSSL 4 (`libssl.so.4`) and keeps the v3 sonames
+  in that separate compat package, which nothing else in the image pulls in. Its
+  `NEEDED` entries are `libssl.so.3` + `libcrypto.so.3`, so without `dnf5 install -y
+  openssl3-libs` the binary cannot start at all — two image builds died on exactly
+  that, and a `host` that runs it proves nothing (a local RPM had pulled the compat
+  package in there). Install it inside the block, after the package transaction,
+  before the `--version` smoke check — and keep that check: it is what turned a
+  broken binary into a named failure instead of a broken unit at runtime),
+- plugin zip extracted to `/usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider/`,
+- **one line in `/etc/yt-dlp.conf`: `--plugin-dirs /usr/share/yt-dlp/plugins`**, which
+  every yt-dlp on the box reads — the RPM's and a standalone `~/.local/bin` build
+  alike (verified in a `fedora:45` container: `System config "/etc/yt-dlp.conf"`
+  lists it, then `PO Token Providers: bgutil:http-0.8.1 (external)` and the server
+  mints a token),
+- `bgutil-pot.service` as a **user** unit, enabled by a symlink in
+  `system_files/etc/systemd/user/graphical-session.target.wants/` (the `hcal.service`
+  pattern), bound to `127.0.0.1:4416` — the minter is unauthenticated by design and
+  must never be LAN-reachable.
+
+**A downloaded binary goes AFTER the base package transaction, and is smoke-run
+inside the build.** Measured the hard way: with this block above the package list the
+build died `exit 127` at `/usr/bin/bgutil-pot --version` with
+`error while loading shared libraries: libssl.so.3: cannot open shared object file` —
+the base image before the transaction provides nothing that links openssl, so a
+release binary compiled against it cannot even start. Placement rule: fetch →
+sha256-verify → `install -Dm0755` → run the binary's own `--version` happens after
+`dnf5 install -y "${EPHEMERAL_COPR_PACKAGES[@]}"`, never beside the early `curl`
+block. Keep the `--version` check: it is what turns a binary that would ship broken
+into a red build instead of a silent runtime failure on every host. Two smaller
+rules from the same block: pin the asset by hash (`echo '<sha256>  /tmp/x' |
+sha256sum -c -`) instead of trusting the URL, and unpack zips with
+`python3 -c 'import zipfile…'` rather than assuming `unzip` exists in the base.
+
+A token does not beat an IP-level bot check (measured: 7/8 videos either way; a real
+cookie session moved the same videos 403 → 206). Ship it as insurance, never as a
+substitute for the session, and never expect a plugin in `/usr/share` to load by
+itself.
+
+**Prove such a config line without touching `/etc` and without a container:**
+`yt-dlp --config-locations <that same file> -v --simulate <url>` prints
+`Plugin directories: …` and then `PO Token Providers: bgutil:http-… (external)`, which
+is the same evidence the throwaway `fedora:45` container gives (`System config
+"/etc/yt-dlp.conf"`). Writing `/etc/yt-dlp.conf` on a bootc host is a real host change
+— it belongs to the image, not to a probe.
+
+**After the user rebases, prove the shipped USER unit is RUNNING, not just present.**
+Presence (a file in `/usr/lib/systemd/user/` plus a symlink in
+`/etc/systemd/user/graphical-session.target.wants/`) and install (`rpm -q`, `ls -l`) are
+finished at build time; whether the thing works is four reads from the agent shell, which
+needs `XDG_RUNTIME_DIR=/run/user/1000` and
+`DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus` or `systemctl --user` answers
+nothing:
+
+```bash
+systemctl --user is-active  <unit>.service          # active, not "inactive (dead)"
+journalctl --user -u <unit>.service -n 4 -o cat     # its own startup lines
+curl -sS -m 5 http://127.0.0.1:<port>/ping         # a loopback service answering
+/usr/bin/<binary> --version                          # the packaged binary runs
+```
+
+A unit that is `active` with no journal lines is usually a `Type=simple` process that
+died and is being restarted — read `Restart=`/`RestartSec=` before calling it healthy.
+Also confirm which image the box is actually on (`rpm-ostree status --booted` → the
+`latest.<date>-<sha>` tag equals the commit that built it) before crediting a new file
+to this build.
+
 ### The `omedora` COPR dependency (hurunagus-hyprland2)
 
 The Hyprland desktop is built almost entirely from `agaspar/omedora-4`
@@ -378,22 +486,81 @@ as chat prose, never as a question form:
   please"), do it and prove it from the remote rather than restating the command.
 - On "go", the deliverable is the working artifact plus real tool output proving it — not
   a description of one, and not a replay of the process.
+- **Put ALL prose in the LAST message of a turn; never narrate between tool calls.** The
+  Hermes desktop renders a turn as one bubble: text written before a tool call is stored with
+  `finish_reason=tool_calls`, treated as *interim*, and dropped from the transcript when the
+  turn's later rows arrive (and entirely dropped when the user's next message interrupts the
+  turn). The text is still in `state.db` but invisible to the user, who reads it as "your
+  messages are being deleted" and loses the thread of what you are doing. One final message
+  per turn is the only shape that survives to their screen.
+- **A background NOTIFICATION is not a request for a status line.** Answering each
+  finished job or GitHub run with a one-sentence "that notification was X, nothing new"
+  is the same fragmentation from the other side and comes back as "you are parsing your
+  msgs to me". Fold it into the work it unblocks: act, then report once. If there is
+  genuinely nothing to do, one line total — never a stream of acknowledgements.
+- **Open every execution reply with what you DID, in order, before any numbers.** One plain
+  verb per action — probed the live box, wrote `docs/feature-inventory.md`, ran three
+  throwaway containers, committed locally, posted to Slack — then the findings. A table of
+  results with no action list is unreadable to anyone who was not watching the tool log: it
+  does not separate a measurement from a change to their repo, and it comes back as "no idea
+  what you did because again you did not tell me what you were doing". The "not a replay of
+  the process" rule above forbids narrating *instead of* the artifact; it never licenses
+  dropping the action list. The same applies to the chat summary when the findings went out
+  another channel while they were away: it must stand alone.
+- **A report whose only content is measurements is not a report.** After a long autonomous
+  stretch, close with three things in this order — what changed on disk (paths, commits,
+  branch position vs `origin`), what those changes are NOT (no build, no push, no CI, nothing
+  touched on the running host), and what is waiting on them. Findings that cannot be attached
+  to one of those three belong in a reference file, not in the chat body.
 - **While executing a phased plan, decide by default and ask only about what changes the NEXT step.**
   Take the recommendation you marked for any decision the current phase does not touch, say which
   defaults you took and which you deliberately held back (with the reason), and keep going. Holding
   a phase on a decision it does not depend on spends the user's attention for nothing; they confirm
   with a one-liner once the recommendation is in front of them.
+- **Ask once, then leave it. A question the user has not answered is not a prompt to
+  repeat it.** A form that expires while they read is impatience: they read text far
+  slower than you write it, and two unanswered asks in a row read as nagging ("you are
+  too impatient"). Put the question in plain chat prose once, keep working on anything
+  that does not depend on it, and wait.
+- **Define a decision's terms before asking for it, and never invent shorthand the
+  user has not seen.** A choice whose labels are jargon cannot be answered ("i cant
+  answer questions that i dont know what you are talking about"), and a made-up short
+  name echoes across turns as if it were established ("why do you keep mentioning a
+  jar? i feel like i missed a conversation"). Explain the mechanism in one plain
+  paragraph, then ask with the options spelled out and a marked recommendation; call a
+  file the same thing the user would call it (`cookies.txt`, not `the jar`).
 - **When they ask "what do you need to know from me?", answer with a short NUMBERED list of blocking
   questions** (three is plenty), one line each, each answerable in a word, with your recommendation
   attached — plus one line naming what is deferred and to which phase. Do not re-dump the plan and
   do not re-ask anything already answered.
-- **A "how feasible is X?" ask is a feasibility report, not a plan to execute:** lead with the verdict in one line, then the facts you verified read-only WITH their evidence (probe output, extracted package contents, a generated manifest), then an options table (shape / what it buys / cost+risk) with a marked recommendation, then the files it would touch and what it deliberately does NOT touch — then stop. No edits, no builds, and never hold the verdict back until the end.
+- **A "how feasible is X?" ask is a feasibility report, not a plan to execute:** lead with the verdict in one line, then the facts you verified read-only WITH their evidence (probe output, extracted package contents, a generated manifest), then an options table (shape / what it buys / cost+risk) with a marked recommendation, then the files it would touch and what it deliberately does NOT touch —  then stop. No edits, no builds, and never hold the verdict back until the end.
+- **A "why is it so big / can we lose N packages?" ask is an INVENTORY, not a proposal.** Deliver
+  the decomposition first — the request list's provenance, how many names it really resolves to,
+  what each group costs in MB, what has no requirer, what is a hard `Requires` floor — and price
+  any base change against the CURRENT image's request set rather than base-vs-base. Only then
+  offer shapes, and expect the pruning to converge to one line ("firefox is not really needed but
+  the rest is") that gets applied to the EXISTING image, not to a new repo. A from-scratch lean
+  line is the same ask one step further: the evidence base is the usage census in
+  `references/package-trimming.md`, and the deliverable is the feature→tool→evidence table plus the
+  cut table committed in the repo (`docs/feature-inventory.md`), not a package count in chat.
 - **Scope the investigation to what they named, and treat their own facts as settled.**
   When they ask about a specific app or feature, keep the probes inside it — widening to
   the surrounding stack (which browsers are installed, the whole DRM inventory) burns turns
   and reads as not listening. Once they state a fact about their own system ("that works
   fine in a browser", "X is not the issue"), stop probing for it and build on it;
   re-verifying a stated fact is the fastest way to look like you ignored them.
+- **A build you are watching finishes in an UNATTENDED turn, and that turn cannot push.**
+  A background `gh run watch` / `copr-watch.py` that ends while the user is away returns
+  as a notification-started turn, where remote writes are refused (`writes to a remote
+  repository … leave the push for the user`) and `execute_code` is denied. So a failed
+  build's fix is `patch`/`write_file` + a LOCAL `git commit`, then ONE line naming the
+  commit and asking for `go` — never retry the push by another route. Diagnose before
+  fixing: `gh run view <id> --log > /tmp/run.log`, then read the lines AROUND the failure
+  (the `Error: building at STEP "RUN …"` line names only the container step; the command
+  that actually died, e.g. `exit status 127` and its preceding `+ …` trace line, sits a
+  few lines above). Separate a real failure from the GHCR cache flake (`reading blob …:
+  image not known` while pushing cache) by that trace alone — the flake deserves a rerun,
+  and nothing else does.
 - **A bare "go" after you listed several differently-sized workstreams is a CHOICE, not blanket
   approval.** Ask ONE single-select question (recommended option first, sizes attached) rather than
   starting the biggest or the newest one; the answer comes back within a minute. This does not
@@ -436,6 +603,80 @@ filter is shell-side), gate the user-facing menu row with
 `"when":"omarchy-cmd-present <cmd>"`, and say plainly that a trim never uninstalls
 anything from the running host. **Check the map's VALUES before trimming, not the Arch names you recognise:** a migration calls `omarchy-pkg-add <arch-name>`, the map resolves that to a Fedora rpm, and trimming THAT rpm kills the migration on every fresh system — the ostree adder refuses to install at runtime and exits 1, taking the rest of the queue with it. A `dnf5 remove` trim block is a separate removal surface from `EXCLUDED_PACKAGES`, so grep both lists for the resolved rpm. Procedure, dependency tracing, the weak-dep lever
 and the keep-list: `references/package-trimming.md`.
+
+**For "a new image with as few packages as possible", the base is the lever, not the lists:**
+`ghcr.io/ublue-os/base-main:latest` is 1,376 packages and `quay.io/fedora/fedora-bootc:45` is
+542, so a lean line starts from the bootc base and re-adds what ublue supplied (mesa, ffmpeg,
+a langpack, the update path). Price it in throwaway containers by installing block by block and
+counting `rpm -qa` after each — never from the resolver output or an estimate. And price a base
+**swap** against the current image's request set, not base-vs-base: the base gap overstates the
+win by the closure the new base lacks (measured: −531 packages, not −834). The measured ladder,
+per-app deltas and the traps: end of `references/package-trimming.md`.
+
+**Three gates a lean manifest does not pass until it has actually been booted.** (1) Name the
+package that PROVIDES each D-Bus service the bar or a unit talks to — a container pass
+(`ldd`, `systemctl cat`, `rpm -q`) is green while the session logs `org.freedesktop.UPower.PowerProfiles
+… not activatable` and a bar widget is silently dead; the provider is `power-profiles-daemon`
+(**not** `tuned-ppd`: that shim dies on a fresh disk because `/var/log/tuned` is created at
+boot as `var_log_t` and SELinux denies `tuned_ppd_t` write on it), and neither Hyprland,
+omarchy nor the payload pulls either one. Do the same for `firewalld`, `avahi`,
+`lm_sensors`, `thermald`, `intel-lpmd` (that package ships `intel_lpmd.service`, underscore)
+rather than trusting a transitive dep. (2) Sweep the BUILT image against the design's
+feature list with `command -v`, not against the manifest: a feature delivered by a
+`build.sh` curl block has no package line at all (cliamp, bgutil-pot), and one that
+arrives only as a transitive dep proves nothing about intent. Measured: the package
+audit was clean while `rclone` — the two FUSE cloud mounts — was missing everywhere.
+(3) Boot it once:
+build a qcow2 with `bootc-image-builder` and a throwaway account
+(`templates/bib-smoke-config.toml`), log in at the greeter, and open a terminal and the
+browser by keybinding. Details, bindings and the qemu recipe: `references/lean-line.md`.
+
+**"Which line is this box on?" is the first question of any "X is missing / broken"
+report — two manifests publish from one repo and nothing keeps them in sync.**
+`omarchy-base.packages` builds `:latest`; `build_files/lean/packages/*.txt` builds
+`:lean-<stamp>`. `rpm-ostree status` names the booted ref, then answer the capability
+question from the SAME line's list (`grep -n '<pkg>' build_files/omarchy-base.packages
+build_files/lean/packages/*.txt`) instead of assuming the flagship's inventory. A lean
+box missing `nss-mdns` while carrying `avahi` made every fleet peer look offline and
+`fleetmsg` look uninstalled — a half-shipped PAIR, not a broken binary. Check the
+partner half of any feature whose package is only half of a mechanism (resolver +
+daemon, client + config package), and prove it by the feature's own output on the box
+(`getent ahostsv4 <name>.local`, `pactl list short sinks`), never by `command -v`.
+Pair-package detail, plus **moving a live box between variants** (what a rebase does and
+does not delete, why `rpm-ostree rebase` refuses a ref string that already exists, and the
+un-pin step that keeps upgrades flowing): `references/lean-line.md`.
+
+**A variant rebase rewrites `/usr` and MERGES `/etc`; it never touches `/var/home` or
+`/var`, so "the rebase ate my browser profiles / flatpaks" is almost never what happened.**
+Profiles live in `~/.config/<vendor>` and `~/.var/app/<app-id>`, system flatpaks and their
+remote config in `/var/lib/flatpak`, keyrings in `~/.local/share/keyrings` — all of that
+survives `rpm-ostree rebase` by construction. Two things do read as data loss: (a) the
+browser changing PACKAGING, because rpm Brave (`~/.config/BraveSoftware`) and flatpak Brave
+(`~/.var/app/com.brave.Browser`) are separate profile roots, so whichever survives opens an
+empty one — compare the two images' package and flatpak sets before answering; and (b) a
+keyring provider the target image omits, which leaves Chromium-family saved passwords
+undecryptable — confirm `gnome-keyring` + `gnome-keyring-pam` + `libsecret` are in the
+TARGET image, and read `os_crypt` out of the profile's `Local State` (no `encrypted_key`
+means it is not keyring-encrypted at all, so there is no decrypt path to lose). Answer from
+the pulled image plus those two roots, not from "rebases sometimes eat things".
+
+**A base swap also has to replace what the old base shipped as FILES, and the one that
+bites is `/etc/containers/policy.json`.** `base-main` carries it (default `reject` plus
+per-registry rules); `fedora-bootc` does not, and ostree's `/etc` merge DELETES a file
+the new deployment lacks — so the first box rebased onto a lean image came up unable to
+pull anything, including its own next update:
+`containers-policy.json specifies a default of 'insecureAcceptAnything'; refusing usage`.
+That is a one-way lock (no pulling, therefore no fix by pulling). Ship the file as
+payload (`system_files/etc/containers/policy.json`, copied verbatim from the working
+image, not hand-written) BEFORE any box rebases, and know the on-box recovery from a
+retained old deployment for boxes already bitten.
+
+**Hardware decode is per GENERATION, not per vendor, and a lean manifest that names one Intel
+VA driver ships software-only video to half the fleet.** Gen8+ needs `libva-intel-media-driver`
+(iHD), Gen4.5–9.5 needs `intel-vaapi-driver` (i965 — the retired name `libva-intel-driver`
+resolves to nothing), neither pulls the other, and nothing in the desktop pulls either. Two
+boxes here are Haswell. Radios, GPUs, drivers, codec limits and the firmware↔hardware table:
+`references/fleet-hardware-and-codecs.md`.
 
 ### When "add X" is really "rebrand this fork of X"
 

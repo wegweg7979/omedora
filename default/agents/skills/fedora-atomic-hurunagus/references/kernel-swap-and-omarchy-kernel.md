@@ -4,6 +4,68 @@ Two distinct halves of "run a custom kernel on the hurunagus image": the swap
 mechanism into the image (proven) and packaging the Omarchy kernel as an RPM
 (not yet done on Fedora — genuinely novel).
 
+## "A Fedora kernel with just full preemption" — no such build exists, and none is needed
+
+Fedora ships ONE kernel build with `CONFIG_PREEMPT_DYNAMIC=y`. Measured in
+`kernel-core-7.3.8-300.fc45` (download the rpm, `rpm2cpio`, read
+`lib/modules/*/config`): `PREEMPT_LAZY=y`, no `CONFIG_PREEMPT=y`, `HZ=1000`
+(so a "1000 Hz kernel" is also already true on stock), `SCHED_CLASS_EXT=y`,
+BFQ+Kyber built, `GENERIC_CPU` (no v3). The preemption model is a BOOT-TIME
+choice — `preempt= [KNL] Select preemption mode if you have
+CONFIG_PREEMPT_DYNAMIC`, values `none|voluntary|full|lazy` (kernel.org
+admin-guide/kernel-parameters): **`preempt=full` gives full preemption on the
+stock kernel**, no fork, no rebuild. `kernel-debug` is a debugging config, not a
+preemption variant, and F45's enabled repos publish no `kernel-rt`.
+
+Verify on a live box with `journalctl -kb | grep 'Dynamic Preempt'` (the CachyOS
+kernel reports `full` because it builds `PREEMPT=y`). Setting it, cheapest first:
+one boot at the GRUB prompt for a test; `rpm-ostree kargs --append=preempt=full`
+per machine; or **`/usr/lib/bootc/kargs.d/40-preempt-full.toml` with
+`kargs = ["preempt=full"]` in the image**, which bootc applies on install and on
+every upgrade (TOML; `match-architectures` optional; bootc's own doc is
+`bootc.dev/bootc/building/bootc-kernel-arguments.7.html`). The drop-in is the
+right fleet-wide route and the only one that costs no per-host state.
+
+Two consequences when a line drops the swap for the stock kernel:
+
+- **Rebuild the initramfs in the build.** The base image builds one for its own
+  kernel BEFORE the payload's plymouth theme and `plymouthd.conf` land, so the
+  splash regresses silently unless the build runs dracut again (same flags as
+  `phase_kernel`: `DRACUT_NO_XATTR=1 dracut --no-hostonly --kver <kver>
+  --reproducible --add ostree -f <img>`). Assert it by reading the archive
+  (`grep` for `usr/share/plymouth/themes/spinner/watermark.png`, not the word
+  plymouth), not by size and not by dracut's exit code — measured in the base
+  container: dracut printed `dracut-install: ERROR: installing '/root' to
+  '/root'` and still exited 0 while writing a 273 MB initramfs with plymouth
+  inside (43 matches).
+  **Never write that check as `lsinitrd <img> | grep -q <pattern>` under
+  `set -o pipefail`:** `grep -q` exits on the first match, lsinitrd dies of
+  SIGPIPE, the pipeline reports **141**, and a perfectly good initramfs fails
+  the assert with a message about a missing theme (this cost two CI runs).
+  Capture first — `listing="$(lsinitrd <img>)"` then
+  `grep -q <pattern> <<<"$listing"` — measured: same archive, pipeline exit 141
+  vs here-string PASS. `fedora-bootc` also carries **no plymouth at all**, so a
+  lean line that ships a plymouth theme and `plymouthd.conf` in the payload must
+  name `plymouth` + `plymouth-theme-spinner` + `plymouth-plugin-two-step` or the
+  box boots to a black `rhgb` screen with dead theme files.
+- **The Mac needs `kernel-devel-matched` named in the manifest.** The swap used
+  to supply `kernel-cachyos-devel-matched` for its layered `akmod-wl`. Fedora's
+  `kernel-devel-matched` Requires are versioned per available kernel
+  (`kernel-core = 7.3.8-300.fc45` and friends), so with the base's kernel-core
+  installed dnf picks that same NEVRA: measured 78 packages, `kernel-devel`
+  7.3.8-300, **no second kernel and no kernel upgrade**. Guard the other case
+  loudly: if it ever resolves to a different version the solver installs another
+  kernel, and a "exactly one `/usr/lib/modules` entry" assertion turns that into
+  a red build instead of two kernels in a bootc image.
+
+x86-64-v3 is not an argument either way: measured and published kernel `-march`
+A/Bs put real-world gain at ~0 (`-march` GCC tuning: "only slight performance
+differences"; Linux 6.19 `X86_NATIVE_CPU` on 100+ benchmarks: "minimal benefit
+overall among real-world workloads"; `-O3 -march=native` on Alder Lake came out
+slightly SLOWER on geomean). The kernel already runtime-dispatches its AVX2
+crypto/memcpy/crc32c paths, and only the kernel was ever v3 here — Fedora
+userspace is plain x86-64.
+
 ## Where the user's proven kernel-swap module lives
 
 `hurunagus-silverblue/modules/custom-kernel/` (`module.yml` + `custom-kernel.sh`
@@ -186,6 +248,76 @@ nothing later can pull the stock kernel back. Live state: `KERNEL_FLAVOR="cachyo
    source of truth. To rule the base image in or out as a cause, extract each
    run's base-pull layer set from its log — same-day rebuilds sharing every base
    layer means the delta is yours, not the base's.
+
+## Should the image carry a custom kernel at all? Stock Fedora, measured
+
+Asked to "fork the stock kernel to get <a config option>", check what stock already sets BEFORE
+pricing a fork. Read the config out of the repo's own `kernel-core` rpm — no layering, no install,
+no container:
+
+```bash
+dnf5 download --destdir "$SCRATCH/kcore" kernel-core --arch x86_64     # current F45 updates NEVRA
+cd "$SCRATCH/kcore" && rpm2cpio kernel-core-*.rpm | cpio -idm --quiet
+# the config is ./lib/modules/<kver>/config (NO /usr prefix; /boot/config-<kver> is the same file)
+grep -E '^CONFIG_(HZ|PREEMPT|SCHED_BORE|SCHED_CLASS_EXT|IOSCHED_BFQ|X86_64_VERSION|GENERIC_CPU)' \
+  ./lib/modules/*/config
+```
+
+Measured, F45 stock (`kernel-core-7.3.8-300`) vs CachyOS (`kernel-cachyos-7.3.8-1`):
+
+| key | stock Fedora | CachyOS |
+|---|---|---|
+| `CONFIG_HZ` | **1000** | 1000 |
+| preemption | `PREEMPT_LAZY=y` (+`PREEMPT_DYNAMIC=y`) | `PREEMPT=y` (full) |
+| scheduler | no BORE; `SCHED_CLASS_EXT=y` (sched_ext) | `SCHED_BORE=y` + sched_ext |
+| CPU baseline | `GENERIC_CPU` | `X86_64_VERSION=3` |
+| I/O scheds | BFQ + Kyber + mq-deadline | BFQ |
+
+Two conclusions that kill most fork requests outright:
+
+- **The tick rate is never a reason to fork** — Fedora's x86_64 kernel is 1000 Hz, same as CachyOS.
+- **Full preemption is a BOOT ARG, not a build.** Fedora ships `CONFIG_PREEMPT_DYNAMIC=y`, so
+  `preempt=none|voluntary|full|lazy` selects the model (kernel.org admin-guide: `full` = any section
+  not explicitly preempt-disabled can be preempted, contended spinlocks yield; `lazy` = the task gets
+  one HZ tick to yield itself first). Lazy is only Fedora's default. Deliver it three ways: `e` at
+  GRUB for a one-boot test; `sudo rpm-ostree kargs --append=preempt=full` per machine (a real host
+  change — the user's to run); or image-wide as a bootc TOML drop-in,
+  `system_files/usr/lib/bootc/kargs.d/40-preempt-full.toml` containing `kargs = ["preempt=full"]`
+  (bootc applies kargs.d diffs on upgrade, so no box needs a manual karg). Prove it with
+  `journalctl -kb | grep 'Dynamic Preempt'` → `full`.
+- **`-march=x86-64-v3` on the KERNEL is noise.** Published same-source kernel A/Bs: GCC `-march`
+  tuned vs generic = "only slight performance differences"; `X86_NATIVE_CPU` over 100+ benchmarks =
+  improvements only in synthetic I/O and kernel micro-tests; `-O3 -march=native` on Alder Lake was
+  slightly *slower* on geomean. Mechanism: kernel hot paths already runtime-dispatch (AVX2 crypto,
+  crc32c, ERMS memcpy), and the rest is branch-heavy scalar code v3 cannot vectorize — it only pays
+  in vectorizable C loops (RAID6, hashing, compressed memory). Size the ceiling before arguing:
+  `ffmpeg -benchmark` on hardware-decoded 1080p reads ~`stime` 0.35 s vs `utime` 0.83 s, i.e. the
+  kernel is a third of a workload that is itself ~2 % of one core. And on these images only the
+  KERNEL is v3 — Fedora userspace is plain x86-64 — so v3 was always in the least valuable half.
+  Check `zramctl` (zstd here) as the one path where it could show, invisibly.
+- If the user misses BORE's desktop feel on a stock kernel, use sched_ext — `CONFIG_SCHED_CLASS_EXT=y`
+  is already on, so `scx_bpfland` / `scx_lavd` is a package, not a kernel.
+
+**Dropping the swap is the cheap direction; forking Fedora's spec is the expensive one.** A fork
+means you are the kernel distributor: Fedora rebases 2-6×/month, each rebuild is 1-3 h inside
+COPR's 5 h ceiling, every week you lag is a kernel security-patch gap on your own boxes, and you keep
+the whole signing/MOK/hook-stub/`zstd` apparatus. Going stock instead *deletes* it: shim already
+trusts Fedora's `fedoraca`-signed vmlinuz (no own key, no MOK enrollment), akmods/DKMS get the
+`kernel-devel` they were designed for (the mac's Wi-Fi module stops depending on a COPR kernel), and
+the kernel rides the base image with no `KERNEL_PIN` and no weekly pin-bump commit.
+
+Surface a "drop the swap" change touches: `Containerfile` phases 2/4 + 3/4 (+ `KERNEL_PIN` /
+`KERNEL_BUST`), `Containerfile.lean`, `build.sh` `phase_kernel` + `phase_sign` + the `sign` arm of
+the dispatcher, `system_files/usr/bin/hurunagus-enroll-secure-boot-key`,
+`system_files/usr/share/hurunagus/secureboot/README.md`, the enroll recipe in
+`system_files/usr/share/ublue-os/just/60-custom.just`, and the weekly pin-bump steps in
+`build.yml` + `build-lean.yml`.
+
+**KEEP one `dracut -f` for the stock kver when the swap goes.** The plymouth theme (and anything else
+that must be in the initramfs) rides in only because OUR build regenerates it — `build.sh` copies
+`system_files/` and then runs dracut; the base image's initramfs was built long before that copy.
+Delete the kernel block wholesale and the splash regresses silently at the next boot, with no build
+failure anywhere.
 
 ## The Omarchy kernel (`linux-omarchy`) — what it is and where
 

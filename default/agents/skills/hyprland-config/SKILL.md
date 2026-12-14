@@ -28,6 +28,7 @@ Use this skill when the user asks to:
 - Explain or fix workspace numbers on the bar, per-monitor workspaces, or workspace pills that act on the wrong screen - see the `omarchy-bar-modules` skill's per-monitor workspaces reference
 - Edit a terminal emulator's own config (foot / alacritty / kitty / ghostty) - see [`references/terminal-appearance.md`](references/terminal-appearance.md)
 - Make the palette follow the wallpaper (matugen / pywal / wallust style), or answer whether such theming already exists here - see [`references/dynamic-theming.md`](references/dynamic-theming.md)
+- Resize the Omarchy bar (thickness, its text or its icons) without changing desktop-wide text size - see [`references/shell-bar-sizing.md`](references/shell-bar-sizing.md)
 - Tell whether a daemon has injected a watcher into the compositor's Lua VM, or why a tool you already stopped is still visible on the IPC socket - see "Daemons that inject a Lua watcher into the compositor"
 - Understand the Omarchy Hyprland config structure
 
@@ -239,6 +240,29 @@ hyprctl binds -j | jq -r '.[] | select(.modmask==65 and (.key|length)==1) | .key
   `default/hypr/helpers.lua` expands it with `hl.dsp.exec_cmd(...)`. A plain
   string is the right form for launching an app; the table form
   (`{ launch = 'cmd "$(arg)"' }`) only exists for quoting.
+- **The table form is a fixed vocabulary, and each key means something different
+  from what it reads like.** `helpers.lua`'s `command_from` maps `{ omarchy = "x" }`
+  to `omarchy-launch-x` — NOT the `omarchy x` route — plus `{ menu = id }`,
+  `{ panel = plugin.id }` (→ `omarchy-shell shell toggle <id>`), `{ audio = dir }`,
+  `{ brightness = dir }`, `{ ipc = "target.method" }`, `{ tui = cmd }`,
+  `{ webapp = id }`, `{ focus + launch }`. So binding an `omarchy` *subcommand*
+  (`omarchy read --clipboard`, `omarchy theme next`) must be a **plain command
+  string**; the table form would look for a `omarchy-launch-read` that does not
+  exist and the key dies silently. Read `command_from` before inventing a table.
+- **Packaged (default) bindings are a shared namespace with a test that enforces
+  it.** Adding one to `default/hypr/bindings/*.lua` in the fork needs
+  `test/shell.d/hyprland-binding-conflicts-test.sh` to pass, and that test fails
+  on a chord already taken by a *different* module — so list the taken chords
+  across the whole tree (`grep -rhoE 'SUPER \+ SHIFT \+ [A-Z0-9]+' default/
+  --include="*.lua" | sort -u`), not just the file being edited. On this desktop
+  every plain `SUPER+SHIFT+<letter>` was already claimed (C=calendar, M=music,
+  W=omawrite…), so fork additions tend to land on `SUPER+ALT+SHIFT+…`.
+- **A new bindings file only loads if it is registered.** `default/hypr/omarchy.lua`
+  requires each module by name; put fork additions in their own file plus one
+  `require_optional.module("default.hypr.bindings.<name>")` line there, rather
+  than editing an upstream file (which an upstream sync then collides with).
+  `luac -p` both files before committing — a Lua syntax error here means the
+  whole default keymap silently fails to load at login.
 - **Test the binding the way the bind runs it**, not by running the command in a
   shell — that proves neither the dispatcher form nor the compositor's `PATH`:
   `hyprctl dispatch 'hl.dsp.exec_cmd("<command>")'` → `ok`, then check the app
@@ -437,6 +461,33 @@ Always-on rules when a palette is involved:
 - Palette details (the 24 `colors.toml` keys, the matugen role mapping, wallpaper linking, prior
   art and the Fedora/matugen packaging options):
   [`references/dynamic-theming.md`](references/dynamic-theming.md).
+
+## Bar and shell text sizing ("make the bar bigger, not all my text")
+
+Token resolution path, worked numbers and the per-surface usage table:
+[`references/shell-bar-sizing.md`](references/shell-bar-sizing.md). The rules that matter
+before answering:
+
+- **Bar thickness is `[bar] size-horizontal` in `~/.config/omarchy/shell.toml`, multiplied
+  by `fontScale = base-size / 12`** while `[bar] scale-with-font = true` (the default).
+  `scale-with-font = false` makes the `[bar]` numbers literal pixels. `size-vertical` is the
+  same knob for left/right bars.
+- **The bar's text is NOT sized by `size-horizontal`.** Text widgets read the global
+  `font.body` / `bodySmall` / `caption` tokens; glyph icons read `bar.icon-font` / `icon-size`.
+  There is no bar-only text token and no `bar.fontSize` in `shell.json` — do not offer one.
+  Only custom `command` modules accept a per-widget `fontSize`.
+- **Three honest options, in increasing blast radius:** `[bar] icon-*` (bar icons only) →
+  `[font] body` (bar text plus every shell surface using that token: menu, launcher, panels —
+  terminals and GTK apps untouched) → `[font] base-size` (all shell tokens) →
+  `omarchy display text size N` (shell + GTK `text-scaling-factor` + terminal pt, in lockstep).
+  Name the surfaces a token touches instead of calling it "bar only".
+- **Bar height follows `base-size`, not `body`** — a `[font] body` bump alone leaves bigger
+  text in an unchanged bar, so pair it with `size-horizontal` (or raise `base-size`).
+- **`~/.config/omarchy/shell.toml` is watched** (`Color.qml` `FileView`, `watchChanges: true`),
+  so hand edits apply live with no shell restart or reload — say that instead of reaching for
+  `omarchy restart shell`.
+- **Verify the result with `hyprctl layers | grep -A1 omarchy-bar`** (the `xywh` height is the
+  resolved pixels on each output), not with a screenshot of the user's desktop.
 
 ## Pinning refresh rates
 

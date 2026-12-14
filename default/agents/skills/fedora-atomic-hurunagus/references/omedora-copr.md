@@ -331,5 +331,17 @@ assert on the paths, not the total.
   `%files` (or `rpm -qpl <downloaded>.rpm \| grep <member>`) and pass THAT package. Both packages carry
   the SAME `git<sha>` NEVRA, so a green NEVRA does not vouch for the file: a change spanning both dirs
   needs one `copr-verify-payload.sh` run per package.
+- **Poll COPR builds to a TERMINAL state — `starting` and `forked` are NOT terminal.** The
+  `api_3/build/list` states run `pending → starting/forked (per chroot) → running → importing →
+  succeeded|failed|canceled`. A watcher that breaks out unless the state is in
+  `running|pending|importing` exits on the first `starting` and then reads the PREVIOUS build's
+  `succeeded` as today's verdict — the list is newest-first, so a green-looking answer can be the
+  old package pair. Always read the item's own `source_package.version` (`…-1.<stamp>git<sha>`) and
+  confirm the `git<sha>` is the commit you pushed before calling it green.
+- **Cheapest artifact proof: `dnf5 download` the NEVRA, then read the file out of the RPM with
+  `bsdtar`** — sidesteps the cpio member-form trap entirely:
+  `dnf5 download --refresh --destdir <scratch> <pkg>-<EVR>` (no rpm install, no repoquery
+  gymnastics), then `bsdtar -tf <rpm> | grep <path>` to find it and
+  `bsdtar -xOf <rpm> ./usr/bin/<path>` to print it for a `diff -u` against the committed file.
 - The same shape applies to the image: `podman run --rm <img> rpm -q omedora` and grep the baked script.
 - **A `podman run --rm ghcr.io/…:latest …` inspection reads the LOCAL copy first and will happily show you the PREVIOUS build's NEVRA** (0.3 s runtime is the tell — a real pull takes minutes). That reads as "the image CI baked the stale package" when the registry actually has the new one. Before believing a "the fix is not in the image" result, check `podman images --format '{{.Repository}}:{{.Tag}} {{.Created}}'`, then `podman pull ghcr.io/…:latest` (or `--pull=always`) and re-inspect; compare the pulled `.Digest` against `skopeo inspect --no-tags` and the `.Created` timestamp against the CI run. Image digests for the same tag move on every rebuild, so a stale local tag is the normal case on a host that boots the image series.

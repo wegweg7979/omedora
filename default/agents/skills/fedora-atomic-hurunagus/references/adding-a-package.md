@@ -14,6 +14,34 @@ plan (file, line range, one-line reason each) with **no edits until they say go*
 user runs the build and the push themselves; the agent drafts and verifies. Establish
 these facts read-only first:
 
+**A tool that no repo carries (pypi/uv only) is a fourth delivery shape.** A python CLI
+with no Fedora and no COPR package — `edge-tts` was one — gets vendored, never
+pip-installed into `/usr/lib/python3/...`, because the next python minor bump orphans
+site-packages and the tool dies on an unrelated update. The shape that works:
+
+```bash
+# in build_files/build.sh, base phase
+dnf5 install -y python3-pip
+python3 -m venv /usr/lib/hurunagus/<tool>
+/usr/lib/hurunagus/<tool>/bin/pip install --no-cache-dir --disable-pip-version-check <tool>
+test -x /usr/lib/hurunagus/<tool>/bin/<tool>            # unguarded: a missing tool must go red
+echo "<tool>: $(/usr/lib/hurunagus/<tool>/bin/<tool> --version)"   # the build log records what was resolved
+```
+
+plus a two-line `system_files/usr/bin/<tool>` wrapper (`exec /usr/lib/hurunagus/<tool>/bin/<tool> "$@"`)
+so every caller names one stable path. Prove the whole sequence inside the published
+image before pushing (the same `podman run … <image> bash -lc '…'` pattern used above):
+the venv path is exactly the thing a pip/venv change breaks. "No version was pinned"
+is worth saying out loud — the build log line above is the only record of what shipped,
+and pinning the version is the fix once the tool stops being incidental.
+
+**Config an rpm owns with no drop-in directory gets patched at build time, with a guard.**
+speech-dispatcher reads one `/etc/speech-dispatcher/speechd.conf` and has no `conf.d/`, so
+the module registration is a `sed -i` in `build.sh` followed by `grep -q` for every line
+it should have added: a sed that quietly matched nothing then fails the build instead of
+shipping an image whose default voice is silently absent. Prefer a drop-in wherever the
+daemon offers one — this is the fallback, and the grep is what makes it safe.
+
 1. **Availability + release.** `dnf5 repoquery --available --qf '%{name} %{evr} [%{reponame}]' <pkg>` on the running host (its repos mirror the image's). Confirm the release with `rpm -E %fedora` — NOT the release the Containerfile comment claims, since `base-main:latest` moves.
    - **For a package that lives in a COPR the host does NOT have enabled, query the repo ad hoc — never `copr enable` it to look:** `copr enable` writes `/etc/yum.repos.d` on a box whose `/usr` is read-only and whose repo list is part of the delivered state. Use a throwaway repo + cache instead:
      ```bash
@@ -45,3 +73,26 @@ Worked example with the full config table, the generated-schedule mechanics and 
 checks: `references/btrfs-maintenance.md`. When the package's whole point is a
 FILE-MANAGER mount (cloud drives, sync clients), the verdict, the probe and the mount
 shape are in `references/cloud-storage-mounts.md`.
+
+## When a Flatpak is the wrong shape (the user's own apps)
+
+"Could these all be flatpaks?" is a fair question that has a short answer: for this app
+family, no — and the reason is structural, not effort. A Flatpak cannot do these, so the
+app either gets worse or needs a rewrite of its integration:
+
+- **writes the compositor's config or talks Hyprland IPC** (`hyprglaze`: injected Lua
+  watcher + per-monitor daemons) — the sandbox cannot write `~/.config/hypr`;
+- **is a headless daemon with a user unit** (`hcal`) — Flatpak has no daemon model;
+- **reads the `/usr` payload and drives its own binaries under a pty/sudo**
+  (`hurureplay`, `hururebase`);
+- **needs keyring + whole-home access as a sync client** (the iCloud suite);
+- **must be the default handler and the picker** (`flea`) — portals make a file manager
+  second-class by design;
+- **is a settings window for `~/.config/omarchy` + IPC** (`omacontrol`).
+
+What is left would work only by bundling mpv/ffmpeg/yt-dlp/cava inside the sandbox (~+100 MB
+runtime each, and no host mpv/VA-API), or is a 0.5 MB RPM that gains nothing
+(`airgraph`, `radio-atlas`). All twelve together cost ~2.5 MB of image and are already
+built and signed in their own COPRs, so the RPM path is both cheaper and the only one that
+keeps the integration. Say that, name the six hostile patterns, and stop — do not offer a
+manifest-per-app migration as if it were a size win.

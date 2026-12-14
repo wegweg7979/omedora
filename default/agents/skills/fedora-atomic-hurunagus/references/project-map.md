@@ -21,6 +21,13 @@ compositor.
   `/usr/share/omarchy`. It is how Omarchy's Hyprland desktop reaches Fedora
   atomic hosts. Source checkout: `/var/home/user/omedora-inspect` (GitHub
   `wegweg7979/omedora`).
+  **It is a porting fork, not "the main project"** — the flagship is
+  `hurunagus-hyprland`; never describe omedora as the main project. Its own CI is
+  not his to-do list: the inherited nightly `Sync translations` schedule checks out
+  upstream's branch name (`quattro`), which does not exist in the fork, and the
+  fork never had the `MUSE_API_KEY` / `I18N_SYNC_TOKEN` secrets — so it fails
+  nightly and will keep failing. Leave that workflow alone unless he asks for it,
+  and do not offer a repo-health sweep's omedora line as a task.
 - **hurunagus** — the user's image-family name. `hurunagus-hyprland` is the
   FLAGSHIP, actively developed variant; the bare `hurunagus` repo is dead and
   archived on GitHub (its old local clones are deleted).
@@ -91,6 +98,15 @@ before working on one:
   `~/.local/bin` against `/usr/bin` + `/usr/sbin` and check `command -v <cmd>`
   resolves where you think it does before debugging the command itself.
 
+**The Hermes desktop exists twice, and the RPM copy is not necessarily the one
+running.** `build.sh` bakes the `hermes-desktop` RPM (`Name=Hermes One`,
+`/opt/Hermes One/hermes-desktop`, 528 MB — the largest single package in the
+image), while the per-user agent install ships its own desktop at
+`~/.hermes/hermes-agent/apps/desktop/release/linux-unpacked/Hermes`. Read
+`/proc/*/exe` and the mtimes of `~/.config/hermes-desktop` vs `~/.config/Hermes`
+before crediting either, and never trim the RPM silently: it is the only way a
+brand-new box gets a GUI out of the box, so its removal is the user's decision.
+
 Two huru apps exist for the payload loop itself, both Qt Quick/C++ at
 `~/Work/<name>`, installed **user-local** (`~/.local/bin`, `~/.local/share/applications`,
 icon) rather than baked into the image, and published as GitHub repos + COPR:
@@ -153,11 +169,30 @@ inherited from `authorized_keys`. Things that cost time to rediscover:
 
 - The ssh aliases (`mini`, `desktop`) exist ONLY in workstation's `~/.ssh/config`,
   and they drift — `mini` is .42 on mDNS today while the config says .81. Resolve
-  peers as `<name>.local` (avahi is active on every box) and pass the IP.
+  peers as `<name>.local` and pass the IP — but only on a box whose glibc can
+  actually do mDNS: `avahi-daemon` being active is NOT enough (see next bullet).
 - A remote `notify-send` over ssh needs `XDG_RUNTIME_DIR=/run/user/1000` and
   `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`; without them it dies
   silently. The `org.freedesktop.Notifications` owner on omarchy is **quickshell**,
   and `--urgency=critical --expire-time=0` is what keeps a message on screen.
+- **A `:lean` box cannot resolve `<name>.local` at all** — the lean package list
+  (`build_files/lean/packages/30-host.txt`) carries `avahi` for fleetmsg's mDNS
+  but not `nss-mdns`, so there is no glibc NSS module and `getent ahostsv4
+  mini.local` returns nothing while everything (ping by IP, ssh, avahi-daemon)
+  looks healthy. Symptom: `fleetmsg hosts` shows every peer blank, `fleetmsg ls`
+  says `unreachable` for all but local, and `fleetmsg send` reports
+  "no address (mDNS/DNS/hosts.conf)" — it reads exactly like a missing binary.
+  Not a LAN fault: the same lookup succeeds from a `:latest` box. Fix on lean =
+  copy `~/.config/fleetmsg/hosts.conf` as the interim, and add `nss-mdns` next to
+  `avahi` for the real one (done 2026-12-11: lean builds carry it now, and the
+  rebase itself regenerated `/etc/authselect/nsswitch.conf` with the mdns token —
+  no `authselect apply-changes` was needed). `fleetmsg deploy` ships only the binary, never config,
+  so a freshly deployed box has no pins either. Verify with `fleetmsg hosts`
+  (all four addresses filled) rather than a `send` (that pops a screen).
+- **mDNS answers come only from an awake host — no cache.** `laptop.local`
+  times out because the mac is asleep, not because mDNS is broken; do not read
+  one unanswered name as "mDNS is dead" (that misreading is already baked into a
+  comment in `hosts.conf`).
 - Verified end-to-end 2026-12-04: send 104-114 ms (ControlMaster), reply back
   works, broadcast to `all` fails cleanly on the sleeping laptop with rc 2.
 
@@ -259,6 +294,143 @@ reading what it actually touched:
   FUSE mounts (`~/GoogleDrive`, `~/iCloudDrive`). The stamp is the script's start time, so
   one that predates the boot means the replay ran in the *previous* boot.
 
+### Login chain: greeter compositor -> startup cover -> shell
+
+Three separate things happen between the login screen and a usable desktop, and
+each has its own failure mode — never read one as evidence about the other:
+
+- **The greeter runs its own Hyprland** (`CompositorCommand=start-hyprland --
+  --config /usr/share/sddm/hyprland.lua`, owned by the `sddm` uid, not the
+  user's). It SIGSEGVs a few seconds in on this fleet, then SDDM relaunches the
+  session through `/etc/sddm/wayland-session` + `uwsm start`, which works — so a
+  flickering or delayed login screen is that crash, not the desktop. The dump
+  belongs to `sddm`, so a user shell cannot symbolize it; hand the user
+  `sudo coredumpctl info <pid> --no-pager | tail -40`.
+- **`omarchy-startup-cover` is the post-login splash — quickshell, not plymouth.**
+  `omarchy-launch-shell` starts it beside the real shell
+  (`/usr/share/omarchy/shell/startup-cover.qml`). It paints a flat fill
+  (`Commons.Color.splashBackground`), the Omarchy wordmark from
+  `/usr/share/omarchy/default/splash/ui/Logo.qml` (inline path data, no external
+  asset) tinted with `Commons.Color.splashAccent`, and a progress bar whose value
+  comes from `/run/omarchy-splash-progress` (+ `/run/omarchy-splash-scale` for the
+  splash's pixel scale); it quits when the shell signals the reveal (about 2 s
+  normally, hard fade at 10 s). Colours come from the theme's
+  `~/.local/state/omarchy/current/theme/colors.toml` (`background`, `accent`, no
+  `splash_*` keys there → Tokyo Night defaults), so a dark theme legitimately paints
+  a near-black screen; a *fully* blank one means the cover never mapped — its layer
+  is only visible once Hyprland has reported the monitor (`splashUnit > 0`).
+- **The pre-SDDM splash is a different program per distro.** Fedora carries
+  plymouth (`/etc/plymouth/plymouthd.conf`, `Theme=spinner` + the Hurunagus
+  watermark at `themes/spinner/watermark.png`), while omarchy-on-Arch draws its own
+  sway-based splash. "The other boxes show the omarchy splash at boot" therefore
+  compares two renderers; only the post-login cover is common to both.
+
+Compare hosts from the journal, not by eye: the cover's `Launching config` /
+`Configuration Loaded` lines and the shell's socket `PeerClosed` (the reveal) bound
+its lifetime on each box.
+
+### Radios per box (measured 2026-12-10 — do not generalise from one host)
+
+| Box | Radio(s) | Driver / firmware | Interface + address |
+|---|---|---|---|
+| workstation | Intel AX210 | `iwlwifi` (`iwlwifi-mvm-firmware`) | `wlp*` |
+| mini (DeskMini) | Intel CNVi **AX101NGW** `[8086:54f0]` **and** a TP-Link Archer T3U USB dongle (Realtek RTL8812BU) | `iwlwifi` + `rtw88_8822bu` (`realtek-firmware`) | `wlp0s20f3` .42 (Intel, the one the box routes on) and `wlp0s20f0u1` .81 (dongle, the address `fleetmsg` pins); `enp1s0` down |
+| laptop | Broadcom | `brcmfmac` (`brcmfmac-firmware`, in the base) | — |
+| desktop | none | — | wired only |
+
+Consequences that cost a session each: the fleet is MIXED, so "all Intel" is false; a
+udongle never appears in `lspci`; and `atheros-firmware` is safe to drop only because no
+box has an Atheros/Qualcomm-Atheros radio — one USB dongle of that make means deleting one
+line. The mini answering on two addresses is the same fact as "`mini` is .81 in
+`hosts.conf` while mDNS says .42": they are two interfaces on one box.
+
+## Updating a lean box (and why `omarchy update` cannot)
+
+- **The deployment ref decides whether an upgrade exists.** A box rebased onto a
+  *dated* tag (`:lean-20261210-b01f23d`) is frozen — that tag never moves — so
+  `rpm-ostree upgrade` honestly reports "already on latest" while a newer build is
+  published under `:lean`. Rebase to the floating tag once
+  (`sudo rpm-ostree rebase ostree-image-signed:docker://ghcr.io/wegweg7979/hurunagus-hyprland:lean`)
+  and later upgrades follow every lean build. Rebase + reboot both need root and a
+  seat session on that box: `sudo -n` fails there (password-required), so the user
+  runs them, not the agent. `rpm-ostree upgrade --check`'s `AutomaticUpdateTrigger
+  not allowed for user` is polkit noise, not a verdict.
+- **`omarchy update` on fedora-ostree: the DRIVER decides whether it can work.**
+  `bin/omarchy-update` execs `omarchy-ostree/update` at the top of the file
+  (`exec`, before `authorize_update` is reached), and that sibling has no `sudo`
+  of its own — so whatever driver it picks runs unprivileged. `bootc upgrade`
+  therefore died outright ("Querying root privilege: This command must be
+  executed as the root user" — bootc has no polkit path at all), while
+  `rpm-ostree upgrade` authenticates through polkit and always worked. Fixed in
+  omedora: driver order is ujust → rpm-ostree → bootc, and only the bootc arm
+  asks for sudo. Do not "fix" such a failure by authorizing earlier — pick the
+  polkit-capable driver, which is what ublue's own recipe does (`rpm-ostree
+  update`, `flatpak update -y`, `distrobox upgrade -a`, no sudo).
+  `ujust` is ublue-only (RPM `ublue-os-just`, COPR `ublue-os/packages`:
+  `/usr/share/ublue-os/just/*.just`, `/usr/bin/ujust`, `/usr/lib/ujust/*.sh`,
+  while `just` itself is Fedora's), so a lean box has `just` + the payload's
+  `60-custom.just` whose ublue justfile import does not exist — leaning on ujust
+  there is a dead end; the transferable part is the driver choice.
+- **Testing a `bin/omarchy-ostree/*` change**: run the script with
+  `PATH=<stub dir>` only, and shim `bash` (drivers are invoked as `bash -c`), and
+  `true` (`sudo true` is the authorization) — real `exec` shims, not stubs, so
+  what the driver does stays the driver's. `chmod +x` every stub written after
+  the first `chmod +x "$BIN"/*`, or a later-created stub (the sudo one) silently
+  is not found and the case passes for the wrong reason. Prove the new test reds
+  on the old script (`git stash push -- <file>`, run, `git stash pop`) before
+  trusting it: a green test that never went red guards nothing.
+- **Agent Screen (VNC) is declined — keep it out of the images.** The Hermes screen
+  pane needs `tigervnc-x11-server` plus the Xfce set (`xfce4-panel`, `xfwm4`,
+  `xfdesktop`, `xfce4-settings`, `xfce4-terminal`, `dejavu-sans-fonts`, `xset`) —
+  26 packages / 68 MiB resolved on this host — and the user said plainly he does not
+  want VNC (2026-12-11). Don't raise it again unless he does, and never press the
+  pane's "Install on host" button: it `sudo dnf install`s against a read-only `/usr`.
+
+### Automatic updates: the base policy reboots the box on its own
+
+- **A lean box pulls each new `:lean` image and restarts itself 1-3 h later, with
+  nobody asking.** `quay.io/fedora/fedora-bootc` ships
+  `/usr/lib/systemd/system-preset/86-bootc-standard.preset`
+  (`enable bootc-fetch-apply-updates.timer`; `85-bootc.preset` beside it), and the
+  `bootc` rpm's service is `ExecStart=/usr/bin/bootc upgrade --apply --quiet`.
+  `bootc upgrade --help` is where the behaviour is stated: `--apply` = "Restart or
+  reboot into the new target image"; without it the image is only staged and
+  `ostree-finalize-staged.service` applies it at the next shutdown. Timer windows:
+  `OnBootSec=1h`, `OnUnitInactiveSec=8h`, `RandomizedDelaySec=2h`. Diagnose from
+  `journalctl -u bootc-fetch-apply-updates.service --no-pager --since -7days`
+  (staged digest → `plymouth-reboot` → `ostree-finalize-staged`), not from "did
+  the box reboot" alone.
+- **`rpm -q <file>` saying "not owned by any package" is the tell that a policy is
+  BASE IMAGE content.** No rpm owns either preset, so no package change can move
+  it — it can only be countered from the image side, and only with a drop-in for
+  the rpm-owned unit (`ExecStart=` cleared, then the wanted command). Ship it in
+  `build_files/lean/build.sh` inside the "Enabling services" block, guarded by
+  `systemctl cat <unit> &&` so a base that drops the unit does not fail the build.
+  Lean's shape is stage-only (`bootc upgrade --quiet`); swapping to
+  `systemctl disable bootc-fetch-apply-updates.timer` is the "never touch the
+  registry unattended" variant — ask him which, it is a fleet-wide policy.
+- **The fix does not protect the box that installs it.** Boxes running an image
+  that predates the change still carry `--apply`, so each self-reboots **once more**
+  to reach the first image containing it. Say that out loud when handing over the
+  build, and offer a manual `rpm-ostree upgrade` + user-initiated reboot (or a
+  temporary `systemctl mask bootc-fetch-apply-updates.timer`) to absorb it.
+- **Read update state without root: `rpm-ostree status`, not `bootc status`.**
+  `bootc status` / `--json` die with "Preparing for write: Querying root privilege:
+  This command must be executed as the root user" (no polkit path at all). In
+  `rpm-ostree status` the booted deployment is marked `●` and an unmarked entry
+  below it is the **rollback** — a *staged* update says so explicitly, so never read
+  "two deployments" as "an update is pending". Compare the booted digest against
+  `skopeo inspect --no-tags docker://…:lean` to answer "will the timer reboot this
+  box tonight".
+- **Proving a systemd drop-in offline: `systemctl --root=… cat|show` refuses**
+  ("Verb 'cat' cannot be used with --root= or --image="). Build a scratch fake root
+  with the unit plus its `.service.d/` drop-in and run
+  `SYSTEMD_LOG_LEVEL=debug systemd-analyze verify <unit path>` — the debug log
+  lists the `DropIn Path:` and the reset `ExecStart`, so pickup is proven, not
+  assumed. Then drop a second drop-in with a bogus key (`BogusKey=nope`) and confirm
+  verify flags it: that proves the directory is *read*, which a silent exit 0 does
+  not. Verify's exit code stays 0 for these, so the log line is the evidence.
+
 ## Hosts (ssh aliases)
 
 | Alias | Address / notes |
@@ -307,6 +479,10 @@ reading what it actually touched:
 - **Rebooting a remote host is blocked from here**: polkit refuses a
   non-interactive ssh reboot and there is no NOPASSWD `systemctl` rule. The user
   has to run reboots on those boxes themselves — do not promise to do it.
+  Everything else that needs root there (a rebase included) is the same shape:
+  probe `ssh <box> 'sudo -n true'` to prove the agent cannot, then hand him a
+  numbered `ssh -t <box> '<sudo cmd>'` block — pre-check, act, verify — which is
+  exactly what "give me the commands to run it from here" means.
 - **`ujust update` needs no sudo here — the recipe is innocent; polkit is the gate.** Verify before claiming otherwise: on these boxes `/usr/share/ublue-os/just/10-update.just` takes its **else** branch (its `uupd.timer` check is `not-found`, and there is no `uupd.service`), which runs plain `rpm-ostree update`, `flatpak update -y` and `distrobox upgrade -a` — no `sudo` anywhere (the `sudo systemctl start uupd.service` line is the other branch, which these hosts never take). What actually blocks a remote run is that an ssh session is not an active seat session, so polkit **refuses instead of prompting**: `error: rpmostreed OS operation Upgrade not allowed for user`, plus `Flatpak system operation Deploy/DeployAppstream not allowed for user`. `rpm-ostree upgrade --check` on its own reports a *different* action (`AutomaticUpdateTrigger not allowed for user`), so do not quote that as the upgrade verdict. In the user's own session it either works or prompts for their password — which is why it behaves for them and not from here. Hand them `ujust update` to run locally rather than trying to elevate.
 - **`ujust update` lies in its default verbosity.** `full` (the default) runs `$command` with no exit-code check and prints `Completed rpm-ostree update` even after `error: ... not allowed for user`; only `minimal` checks `$?`. When verifying an update actually landed, read the output or use `ujust update minimal` — "Completed" is not evidence.
 - **System libvirt access is membership of the `libvirt` group, not a polkit edit.**
@@ -356,6 +532,18 @@ The fork serves its own COPR: **`wegweg7979/omedora-4`** (upstream was
 - `wegweg7979/omedora-4` is the repo the running images actually consume, so its
   contents are a live dependency of every image build (see the image-drift
   gotchas in SKILL.md: same commit + rebuilt COPR = different image).
+- **Land a payload fix with `git push origin HEAD:omedora-4`**, after
+  `git merge-base --is-ancestor origin/omedora-4 HEAD` confirms it is a
+  fast-forward. The local `omedora-4` branch in `~/omedora-inspect` drifts
+  hundreds of commits from the remote, so `git reset --hard` there destroys real
+  commits and checking it out to merge is unnecessary — push the port branch's
+  HEAD at it. Only `omedora-4` triggers the COPR; a side branch (`port/
+  upstream-<date>`) is safe to push for history and fires just the i18n job.
+- **A lean-only change needs a dispatch, not a push**: `build-lean.yml` is
+  `workflow_dispatch` only (`gh workflow run build-lean.yml -R
+  wegweg7979/hurunagus-hyprland`), while any push to `main` re-builds `:latest`
+  even when it only touched `build_files/lean/**` (the sole `paths-ignore` is
+  `**/README.md`).
 
 ### Shipping order for an omedora change (verified 2026-11-29, foot alpha)
 
@@ -371,6 +559,13 @@ the image repo is pushed, or the image gets the previous NEVRA.
 2. **Wait for both builds to reach `succeeded`.** Anonymous read, no token:
    `https://copr.fedorainfracloud.org/api_3/build/list?ownername=wegweg7979&projectname=omedora-4&limit=4`
    (`state`, `ended_on`, `source_package.version`). Noarch builds took ~3 min each.
+   Two traps in that JSON: it is newest-first and keeps the PREVIOUS green pair
+   beside the new ones, so "all items succeeded" seconds after a push is usually
+   the old build — match the new build ids, or `submitted_on` plus the
+   `<date><time>git<sha>` in `source_package.version`. And the non-terminal states
+   are not only pending/running/importing: a poller that sleeps just on those
+   exits early on `starting`. Wait on the terminal set
+   (succeeded/failed/canceled) instead.
 3. **Verify the artifact, not the build status.** The srpm URL embeds the built
    commit (`…202611291219git39c3f72`), and the binary RPM can be read directly:
    `curl -sSL` the `repomd.xml` (**it 301s — without `-L` you get an empty file

@@ -161,3 +161,83 @@ test on the phone and report the network path first (same subnet, no isolation).
 GSConnect is the **GNOME Shell extension** speaking the same protocol and cannot
 run on Hyprland/Quickshell — when the user asks for it, the answer is KDE's own
 daemon (`kdeconnectd`) plus `kde-connect`.
+
+### Speech output: Azure neural voices via `sd_generic` (what the user actually likes)
+
+> **Canonical reference: [`speech-tts.md`](speech-tts.md)** — engines and their
+> measurements, the auditions, the read-aloud command (`omarchy read`), narrated
+> lessons and the image recipe all live there. The steps below are the short form
+> that was verified on this box; keep edits in one of the two, not both.
+
+The shipped voice is espeak-ng through speech-dispatcher — robotic. Offline
+neural options were auditioned and rejected as "none of those are great": Piper
+(`en_US-lessac-high`, `en_US-ryan-high`) and Kokoro-82M (`af_heart`, `am_michael`,
+`bf_emma`, `af_bella`, `am_onyx`) at RTF ~0.21 on the Iris Xe. What won was
+**`en-GB-SoniaNeural` through `edge-tts`** (Microsoft's Azure voices over the
+network, no key). Recipe that works:
+
+1. `uv tool install edge-tts` → `~/.local/bin/edge-tts`. **7.x has no stdin mode**:
+   text must arrive as `-t`/`--text`; `--write-media -`/piping text in is gone.
+2. `~/.config/speech-dispatcher/speechd.conf` — creating this file makes SD use
+   `~/.config/speech-dispatcher` INSTEAD of `/etc/speech-dispatcher`, so it must
+   `AddModule` every module you want (both `edge` and `espeak-ng`) and re-state
+   `LogLevel/LogDir/DefaultVolume/SymbolsPreproc`. Do NOT copy the
+   `SymbolsPreprocFile` lines: they resolve relative to the config dir and only
+   produce `Failed to open file …/locale/…` noise.
+3. `~/.config/speech-dispatcher/modules/edge-tts.conf` with
+   `AddModule "edge" "sd_generic" "edge-tts.conf"`:
+   - `GenericExecuteSynth` → `edge-tts -t '$DATA' --voice '$VOICE' --write-media <tmp>.mp3 && ffmpeg -y -ac 1 -ar 24000 <tmp>.wav && $PLAY_COMMAND <tmp>.wav`.
+     Write a temp FILE, not a stdout pipe: `$PLAY_COMMAND` on the pulse backend is
+     `paplay -n speech-dispatcher-generic`, and a streamed WAV is a header guess.
+   - **`DefaultVoice "en-GB-SoniaNeural"` is mandatory.** A client that names no
+     voice (`spd-say -o edge "text"`, `fleetmsg send -u`) sends the literal
+     sentinel `no_voice`, `sd_generic` passes it through, edge-tts exits 1 and
+     nothing plays — silent failure with exit code 0 from spd-say. `AddVoice`
+     entries do NOT cover this; only `DefaultVoice` does.
+   - `GenericPunctNone ""` etc. are rejected by the parser ("Missing argument");
+     omit the four lines entirely.
+4. Diagnose with `Debug 1` in the module conf: SD logs `child: synth command = |…|`
+   to `/run/user/1000/speech-dispatcher/log/edge.log`, which shows the substituted
+   `$VOICE`/`$DATA`. Set it back to `Debug 0` after.
+5. **Never run `spd-say` from an agent shell without
+   `PULSE_SERVER=unix:/run/user/1000/pulse/native`** — SD answers
+   "300-Opening sound device failed. Reason: server audio is not supported", and a
+   session started that way keeps poisoning the user's later calls. Worse: killing
+   the session's SD (`pkill -f speech-dispatcher` also matches your own command
+   line) leaves `speechd.sock` behind, and every later `spd-say` then believes a
+   server is running and says nothing. Kill by PID from `fuser <sock>`, confirm no
+   holder, and let the next client-side call autospawn.
+
+Latency: ~5-6 s wall for a 3 s line (network round trip dominates), so this is for
+pages/notifications, not for UI speech feedback.
+
+### Narrating a page or a lesson: `say-page`
+
+`~/.local/bin/say-page <url|file|->` reads text aloud in that same Sonia voice and
+is what makes "read this web page" a one-liner. What it encodes:
+
+- **Extraction**: `html2text --body-width=0`, then strip the markdown html2text
+  itself emits (`## `, list bullets, backticks) — otherwise the voice reads the
+  punctuation. Strip asterisks but NOT underscores: `_` occurs inside real words
+  and package names (`.local`, `en_GB`).
+- **Chunk, never request the whole page.** edge-tts synthesizes at roughly half
+  real time over the network (measured: 3m45 of synthesis for an 8m20 lesson), so
+  one big request leaves minutes of silence. Split on sentence boundaries at ~420
+  chars and play each chunk as soon as it is ready: ~5 s to the first word, then
+  synthesis stays ahead of playback and it runs continuously.
+- **Player**: `paplay` at tempo 1.0 (no UI, blocks per chunk); `mpv --speed=` only
+  when a speed is asked for, because paplay cannot alter tempo.
+- **Silent testing**: `--out <mp3>` synthesizes without playing, `--text-only`
+  prints exactly what will be spoken, `--no-play` synthesizes every chunk for a
+  timing check. Use those three rather than firing audio at the user's speakers.
+
+Narrating Ember's lessons is **decided and shipped**, not an open question:
+`lessons-render.py` embeds the narration in the page as a data-URI
+`<audio controls preload='none'>` — self-contained, works offline on her box, and
+it rides the fleetmsg payload the page already uses (~4 MB per 8-minute lesson
+against the 12 MiB cap; `--no-audio` still renders text-only). Choose the reader by
+*trying* candidates, `say-page` then `omarchy read`: an installed `omarchy` is not
+proof the `read` subcommand exists — a box can carry an omedora older than the
+command, and the first attempt silently returns "synthesis failed". The two
+alternatives (installing the per-user pieces on mini, pushing the mp3 as a second
+fleetmsg file) were considered and rejected; do not re-open them.

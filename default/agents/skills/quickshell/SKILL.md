@@ -282,6 +282,48 @@ Rules that decide the shape:
   `hyprctl clients` — a window that maps but renders nothing is the failure mode
   here, and it is usually a helper that exited early.
 
+## Scroll behaviour: why a list will not move
+
+Qt Quick `Flickable` — and therefore `ListView`/`GridView`/`ScrollView` — handles
+mouse-wheel events natively, so a plain list scrolls with no extra code. Two
+things stop it, and both appear in shell code:
+
+- **`interactive: false`** — `QQuickFlickable::wheelEvent` returns early when the
+  Flickable is not interactive, so wheel *and* touchpad input is dropped
+  entirely. A non-interactive grid is paged on purpose: move with arrows (which
+  turn pages at the edges) and PageUp/PageDown. Fixing it means `interactive:
+  true`; adding a `WheelHandler` also works, since it sees the event first.
+- **`WheelHandler { acceptedDevices: PointerDevice.TouchPad }`** is deliberate —
+  mouse wheel is left to the Flickable. Do not widen it to mouse; that
+  double-scrolls.
+
+Touchpad needs the handler because `pixelDelta.y` carries the fine-grained
+motion; `event.angleDelta.y / 120 * step` is the mouse-wheel fallback. Omarchy
+wraps the pair in `Commons/Util.qml`: `wheelScroll(flick, event, step)` +
+`clampContentY`.
+
+Beware the ambiguous name — "the app launcher won't scroll" maps to three
+surfaces with three different answers: `SUPER+SPACE` Omarchy menu
+(`shell/plugins/menu/Menu.qml`, ListView + WheelHandler, scrolls),
+`SUPER+ALT+SPACE` dock apps grid (`shell/plugins/dock/AppGrid.qml`, GridView,
+scrolls), and the fullscreen `omarchy launcher` grid
+(`shell/plugins/launcher/Launcher.qml`, `interactive: false`, paged by design).
+Ask which key was pressed before explaining, then answer one line per surface.
+
+## Diagnosing "this stopped working after the update"
+
+Read the shell that is installed. Grep the packaged QML under
+`/usr/share/omarchy/shell/plugins/<plugin>/` for the mechanism (`WheelHandler`,
+`interactive`, `ListView`, `GridView`, `Keys.`), state what the code does, and
+stop: a handful of file reads, then a short answer. Do not spend the turn on
+git archaeology to explain local behaviour.
+
+Upstream git tags are not the payload. On the omedora rebase `omarchy version`
+prints "rebased on Omarchy <ver>" and the package can ship shell plugins that
+are absent from the public mirror, so a 404 or an empty tree there proves
+nothing about the running shell. `rpm -qf <path>` names the layer a file came
+from when the provenance matters.
+
 ## Guidelines
 
 ### Do

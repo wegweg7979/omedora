@@ -243,6 +243,38 @@ read is a refetch against the chroot repodata:
    COPR v3 JSON API paths for listing builds/project contents are unstable;
    prefer the HTML Builds tab and this repoquery over guessing API shapes.)
 
+## What is actually inside `/usr/share/omarchy` (measured), and what a desktop needs
+
+Asked "which parts of omarchy/omedora are actually necessary", answer from the tree and the
+live surface, not from the menu's size. The tree is **141 MB / ~2000 files** across four RPMs:
+`omedora` 13.7 MB (tree minus theme stills), `omedora-settings` 16.7 MB / 1382 files (`/etc/skel`,
+`default/`, `applications/`, agent skills), `omarchy-themes-backgrounds` 83 MB, `omarchy-themes-hurunagus`
+26 MB. By subdir: `themes/` 112 MB · `default/` 18 MB (`i18n` 12 MB, `agents` 1.9 MB, `games` 1.5 MB,
+`hypr` **388 KB**) · `shell/` 4.2 MB (324 files; `plugins/panels` 1.2 MB + `plugins/bar` 400 KB are
+the live bar) · `bin/` 2.6 MB / **650 commands** · `migrations/` 1.8 MB / 430 · `install/` 936 KB / 167.
+
+Necessary: the Hyprland binary stack (a COPR is unavoidable — not in Fedora), `shell/` core +
+the bar/panels plugins, `default/hypr` (the `o.bind`/`o.launch_on_start` API user `bindings.lua` is
+written against), `omedora-settings` (skel + `environment.d` + agent skills), the theme data, and
+the commands the session calls at startup. **Count that set, don't eyeball the menu:** grepping the
+hypr Lua, systemd/autostart units, the hurunagus payload and `shell.json` for each `bin/` name gives
+~112 reached from the session; ~186 more are menu-reachable; 8 are typed by the user; the rest are
+plumbing for those or installer/AI-provider wizards. Command families by count: 51 `theme-*`,
+51 `agent-*`, 39 `hyprland-*`, 35 `install-*`, 32 `hw-*`, 28 `update-*`, 27 `remove-*`.
+
+Droppable with evidence: **the 25 stock themes + 83 MB of stills** (the live theme on this fleet is
+the user's own, its stills and `colors.toml` under `~/.config/omarchy/themes`; the payload ships 9
+themes as `colors.toml` only, so dropping the stock set means the payload must gain a full theme or a
+new box boots a theme with no wallpaper), `default/i18n` 12 MB (56 languages, `LANG=en_GB`), and the
+**10 Arch-only commands** that cannot work here at all (`omarchy-update-pacman`, `omarchy-pkg-aur-*`,
+`omarchy-apply-pacman`, `omarchy-refresh-pacman`, `omarchy-boot-sync-initcpio`, `omarchy-refresh-limine`,
+`omarchy-update-aur-pkgs`, `omarchy-update-pacman-guard`). `migrations/` is NOT droppable on a box you
+rebase: 85 of the 430 call `omarchy-pkg-add`, and the chain is the only thing that moves an existing
+`$HOME` forward after an upstream default changes.
+
+All three of those are COPR-side (`%files`/`Requires`) changes, not image-side — the image only inherits
+them through `omedora`'s hard `Requires: omarchy-themes-backgrounds`.
+
 ## The pkg sibling's skip entry, and why one bad migration kills the run
 
 `omarchy-migrate` runs each migration as `bash -euo pipefail "$file"` inside a

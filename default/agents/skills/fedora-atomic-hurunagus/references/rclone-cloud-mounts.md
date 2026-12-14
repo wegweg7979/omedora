@@ -318,6 +318,59 @@ Viewers on this box (checked, not assumed):
    remote first got Apple to answer `503` and cost one useless authentication
    attempt that had to be disclosed.
 
+## Two iCloud credentials, not one — and `expires_at` is not a deadline
+
+The rclone `icloud:` trust token is only half of the iCloud auth on this box.
+They fail independently and are repaired independently:
+
+| credential | belongs to | what proves it works |
+|---|---|---|
+| rclone trust token | `rclone-icloud.service` mount | `rclone lsd icloud: --max-depth 1` exits 0 |
+| suite session | `icloud-sessiond` (Photos app, hcal calendar) | `icloud-session validate --count` returns a webservice count |
+
+- **`icloud-session status`'s `expires_at` rolls forward ~30 days every time any
+  app touches the session.** A date one or two days out therefore does NOT mean
+  "lapses tomorrow" — it means nobody has used it since it was last written, and
+  the mount can be perfectly healthy at that same moment. Reminders written off
+  that timestamp produce false alarms. Prove liveness by TOUCHING it: call
+  `status` twice with a gap (a live session's `expires_at` moves) and run
+  `icloud-session validate` (`--count` printed 32 webservices here). Only a
+  rejected request is failure.
+- **The 30-day expiry looks exactly like a broken mount, and a restart does NOT fix it
+  (observed 2026-12-14).** The remote was first authorised 2026-11-14 15:47; 30 days
+  later `~/iCloudDrive` was mounted (`findmnt` clean, unit `active`) but every read
+  returned `Input/output error` (`ls ~/iCloudDrive` → EIO). Same moment, on the same
+  rclone, `google-drive:` listed normally, and the *other* iCloud credential (suite
+  session) was healthy at a different Apple ID — so neither FUSE, systemd, nor the
+  account in general was at fault. Remote-side proof: `rclone lsd icloud:` →
+  `HTTP error 421 (421 Misdirected Request) … {"reason":"Invalid global session"}`.
+  Repair is `rclone config reconnect icloud:` (password + 2FA, trailing colon) **then**
+  `systemctl --user restart rclone-icloud.service`; a bare restart only brings the unit
+  back to the same EIO. A file manager shows this as an unreadable folder (`flea` gets
+  EIO like anything else) — inspect the mount, not the app. The watchdog reads *through*
+  the mount (`ls "$MOUNTPOINT"`) rather than probing with a second rclone CLI login,
+  which authenticates the same Apple account and is not a neutral probe.
+- **Both paths need the user's Apple ID password + 2FA — never type either.**
+  Hand over: suite session → `icloud-session sign-in`; mount token →
+  `rclone reconnect icloud:` then `systemctl --user restart rclone-icloud.service`
+  (trailing colon — see the colon trap above).
+- **In a cron/agent shell (no GUI session env) both checks need the user bus,
+  because `icloud-sessiond` is D-Bus activated:**
+  `export XDG_RUNTIME_DIR=/run/user/$(id -u)` and
+  `export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus`. Without it
+  `icloud-session` returns `session_service` (exit 5) and `systemctl --user`
+  fails too, so a naive checker reports that BOTH credentials are broken.
+  Preflight with `systemctl --user show-environment` and report "could not run,
+  nothing known to be wrong" rather than inventing failures.
+- **Standing watchdog:** `scripts/icloud-health.sh` in this skill (installed at
+  `~/.hermes/scripts/icloud-health.sh`, wired to a monthly script-only cron job
+  that stays silent unless something genuinely fails; `--verbose` prints a
+  one-screen OK report). Read-only: it never signs in, reconnects or restarts.
+- **When the user says a cron job told them something needs doing, read the job's
+  stored text first:** `~/.hermes/cron/jobs.json` holds the prompt that ran and
+  `~/.hermes/cron/output/<job_id>/<timestamp>.md` holds its delivered response.
+  Re-run those checks live before repeating the claim.
+
 ## Diagnosing "I tried rclone before and it didn't work"
 
 Check the shell history for the literal failure rather than guessing. On this box

@@ -1,0 +1,36 @@
+# bootc-image-builder config for a THROWAWAY smoke-test disk. Never for a real box.
+#
+# Why every line is here:
+#  - a BIB-built disk has no accounts and root is locked (PAM refuses an empty
+#    password), so the greeter cannot be driven without a baked user;
+#  - `append` is a STRING in BIB's schema -- a list fails to decode with
+#    "incompatible types: TOML value has type []any; destination has type string";
+#  - `groups = ["users"]` fails with `useradd: group 'users' does not exist`:
+#    fedora-bootc:45 ships 22 groups and only `wheel` of the usual ones.
+[customizations.kernel]
+append = "console=ttyS0"
+
+[[customizations.user]]
+name = "smoke"
+description = "VM smoke test"
+password = "hurunagus"
+groups = ["wheel"]
+
+[customizations.services]
+enabled = ["sshd"]
+
+# Invoke (the image must already be in ROOT's podman storage: `podman save … |
+# sudo podman load`):
+#
+#   sudo podman run --rm --privileged --pull=never \
+#     -v /var/lib/containers/storage:/var/lib/containers/storage \
+#     -v "$PWD/output:/output" -v "$PWD/smoke.toml:/config.toml:ro,Z" \
+#     --security-opt label=type:unconfined_t \
+#     quay.io/centos-bootc/bootc-image-builder:latest \
+#     build <image> --type qcow2 --rootfs btrfs --config /config.toml \
+#       --output /output --chown 1000:1000
+#
+# `build` is a subcommand in current BIB and `--local` no longer exists; --rootfs
+# is mandatory because no Fedora/ublue image configures a default root filesystem.
+# --chown matters: without it the disk lands root-owned and the next rebuild needs
+# sudo to clear it.

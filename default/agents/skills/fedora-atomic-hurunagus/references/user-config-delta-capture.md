@@ -67,6 +67,11 @@ A `<path>.pre-omedora-<ts>` file in `$HOME` is proof `omedora-adopt-user` — wh
   `hypr.workspace_rule` pins, which 4.5 replaced with per-monitor blocks — and the
   payload then reproduces that mismatch on every fresh install. Vendor a plugin only
   for behaviour the base genuinely lacks (here, the battery-less power-profile picker).
+  A FORK of a stock widget counts as missing behaviour when the stock one has no row for
+  what it adds — diff the fork's QML against the stock plugin before calling it a duplicate
+  (a monitor fork's extra per-display power list is real code, not a renamed copy).
+  A clone the base has since outgrown goes the other way: leave it on disk, drop it from
+  the payload, and let the stock widget have the slot.
 - **Wallpaper sets count.** The live theme background dir held 21 images where the image
   ships 1, and the active background is a symlink:
   `~/.local/state/omarchy/current/background -> ~/.config/omarchy/backgrounds/<theme>/<img>`.
@@ -340,6 +345,19 @@ the workspace, not the payload) + `system_files/usr/share/hurunagus/theme.conf` 
   file the shell merges over the stock menu. Ship the stock template WITH the
   added row rather than a one-row stub, so a machine already holding the
   template stays byte-identical.
+- **"My setting reverts after a rebase" is shell.json drift, and the fix is the payload, never
+  `$HOME`.** A setting tuned on the box (clock format, dock hidden, a plugin's inline keys) lives in
+  the file the replay rewrites whole, so it comes back as the image's value on every run and the
+  user re-sets it after each one -- the `*.pre-hurunagus-<ts>` backups show that cycle directly.
+  Copy the LIVE file into the payload instead of hand-editing the payload's values: the shell has
+  re-serialized it, and `--plan` compares bytes, so a semantically-equal file with the image's key
+  order still reports `backup` and the `back up 0` criterion is unreachable.
+- **Turning a widget OFF fleet-wide is a payload edit, not a deletion.** Remove its entry
+  from the payload's bar layout (or `plugins[]`), and write the same file into the live
+  `$HOME` plus `omarchy-shell shell reloadConfig` in the same breath — otherwise the next
+  `--plan` reads `backup 1` forever because the payload and the running machine disagree.
+  The plugin's files stay in the image; `omarchy plugin enable <id>` brings it back, so say
+  that when the user says "disable", because "disable" is not "remove".
 - **Widget ORDER must match what `omarchy plugin enable` produced on a live
   host**, or every replay rewrites `shell.json` and prints a `backup` line for a
   purely cosmetic reshuffle. Diff the payload's copy against the live file and

@@ -194,7 +194,8 @@ set_repo_enabled "$foreign_high_repo" 1
 : >"$work_dir/dnf.log"
 run_updater "$work_dir/resolver-managed" >/tmp/core-update-managed.out 2>&1 || true
 assert_core_identity "broad managed transaction protection"
-broad_transaction=$(grep '^install .*omedora-test-managed' "$work_dir/dnf.log" | tail -1)
+# One `dnf do` transaction carries the managed install and upgrade actions.
+broad_transaction=$(grep '^do .*omedora-test-managed' "$work_dir/dnf.log" | tail -1)
 assert_output_contains "real broad transaction excludes omedora" \
   "$broad_transaction" "--exclude=omedora"
 assert_output_contains "real broad transaction excludes omedora-settings" \

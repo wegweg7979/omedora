@@ -385,8 +385,10 @@ else
   cat /tmp/managed-update.out >&2
   fail "scoped updater completes with real dnf/rpm"
 fi
-managed_install=$(grep '^install ' /tmp/managed-dnf.log | tail -1)
-assert_output_contains "real updater transaction includes the managed target" "$managed_install" "cowsay"
+# The updater runs one `dnf do` transaction: upgrade actions for installed
+# managed RPMs, install actions for missing ones (cowsay was removed above).
+managed_install=$(grep '^do ' /tmp/managed-dnf.log | tail -1)
+assert_output_contains "real updater transaction includes the managed target" "$managed_install" "--action=install cowsay"
 assert_output_lacks "real updater transaction excludes unrelated installed bash" "$managed_install" "bash"
 if grep -qE '^(upgrade|update)([[:space:]]|$)' /tmp/managed-dnf.log; then
   cat /tmp/managed-dnf.log >&2

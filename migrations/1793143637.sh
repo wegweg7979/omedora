@@ -1,5 +1,9 @@
 echo "Leave the ASUS ProArt P16 the ProArt P14's room for docks behind its USB4 ports"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/n1x.sh: the P16 has the P14's three USB4 host routers and
 # tunnel root ports and now takes the P14's bus numbers and windows. Until now it
 # got the other N1x laptops' bus numbers, from n1x.sh or 1790984600.

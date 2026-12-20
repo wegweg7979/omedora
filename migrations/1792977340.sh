@@ -1,5 +1,9 @@
 echo "Give the ASUS ProArt P16 (NVIDIA N1x) speakers ASUS's amplifier tuning"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/asus/fix-asus-proart-p16-speakers.sh. The amplifiers load
 # the new tuning at the next boot. A speaker tuning that waits for it, as the
 # P14's does, can now be switched on.

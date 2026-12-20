@@ -1,5 +1,9 @@
 echo "Boot the LCD ASUS Vivobook S 14 S3407QA on its own device tree"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/asus/vivobook-s14.sh. Installs made before it told the
 # OLED and LCD models apart boot the LCD model on the OLED tree when UEFI does
 # not expose EDID to systemd-stub, leaving dp_aux_backlight at max_brightness=0.

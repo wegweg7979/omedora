@@ -1,5 +1,9 @@
 echo "Hold the ASUS Zenbook A16 (UX3607OA) NVMe link at PCIe Gen3 so the disk stops dropping off under load"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/asus/fix-asus-zenbook-a16-nvme.sh. Rerunning the leaf
 # rewrites the same unit, so another user having applied it already is harmless.
 if ! omarchy-hw-aarch64-qualcomm || ! omarchy-hw-match "UX3607OA"; then

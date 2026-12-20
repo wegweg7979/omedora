@@ -1,5 +1,9 @@
 echo "Include Adreno X2 AQE microcode in the Snapdragon X2 initramfs"
 
+# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
+# (dracut, grubby), not Omarchy's boot tooling.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # See install/hardware/qualcomm/glymur-display.sh. The boot image picks the
 # firmware up the next time it is rebuilt, which every kernel update does; the
 # early-boot -ENOENT error is harmless until then because gen80100_aqe.fw loads

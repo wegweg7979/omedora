@@ -11,9 +11,9 @@ a git checkout.
 | Ref | Purpose |
 | --- | --- |
 | `omarchy` remote | `omacom/omarchy` upstream |
-| upstream `v4.6.0` | Final release at `1b37ae97a9c2f52ed8ad156182f6b6505175d10e` |
+| upstream `v4.6.1` | Final release at `9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c` |
 | `origin/omedora-4` | Omedora patch stack |
-| `omedora-base-20261204-omarchy4-1b37ae97` | Immutable pin for this rebase |
+| `omedora-base-20261220-omarchy4-9cf54d39` | Immutable pin for this rebase |
 
 The pin label is recorded at the top of [`architecture.md`](architecture.md).
 `test/byte-identity-test.sh` reads it there. During delegated review, before the
@@ -25,7 +25,7 @@ Never rebase a maintainer worktree in place. Fetch the selected upstream object
 without creating a local upstream release tag, then create an isolated branch:
 
 ```bash
-git fetch --no-tags omarchy 1b37ae97a9c2f52ed8ad156182f6b6505175d10e
+git fetch --no-tags omarchy 9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c
 git worktree add -b agent/quattro-rebase \
   /home/ajg/code/omedora-quattro-rebase origin/omedora-4
 ```
@@ -34,8 +34,8 @@ Replay only Omedora commits above the previous immutable base:
 
 ```bash
 git rebase --onto \
-  1b37ae97a9c2f52ed8ad156182f6b6505175d10e \
-  ac2690cd7be4f47e4a255f5e2e78d904d436b068
+  9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c \
+  1b37ae97a9c2f52ed8ad156182f6b6505175d10e
 ```
 
 Using explicit `--onto <new-base> <old-base>` is mandatory. Upstream branches
@@ -90,14 +90,14 @@ Fedora migration pipeline, so it is patched in place and tested.
 Prepare the label from the rebase date and upstream SHA:
 
 ```bash
-NEWPIN=omedora-base-20261204-omarchy4-1b37ae97
+NEWPIN=omedora-base-20261220-omarchy4-9cf54d39
 ```
 
 After parent review, create the annotated tag at the upstream commit:
 
 ```bash
-git tag -a "$NEWPIN" 1b37ae97a9c2f52ed8ad156182f6b6505175d10e \
-  -m "Omedora base pin: Omarchy v4.6.0 @ 1b37ae97"
+git tag -a "$NEWPIN" 9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c \
+  -m "Omedora base pin: Omarchy v4.6.1 @ 9cf54d39"
 ```
 
 Do not create or push the tag from delegated implementation work. Existing pin
@@ -108,7 +108,7 @@ tags are immutable and are never moved or deleted.
 Run before and after authored fixes:
 
 ```bash
-OMEDORA_BASE_TAG=1b37ae97a9c2f52ed8ad156182f6b6505175d10e \
+OMEDORA_BASE_TAG=9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c \
   bash test/byte-identity-test.sh
 ```
 

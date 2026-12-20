@@ -153,12 +153,15 @@ Podman, since it boots a systemd container.
 
 ```bash
 docker run --rm -v "$PWD:/repo" -w /repo archlinux:latest bash -c '
-  pacman -Syu --noconfirm --needed jq python git gum ripgrep fontconfig diffutils >/dev/null
+  pacman -Syu --noconfirm --needed jq python git gum ripgrep fontconfig diffutils imagemagick >/dev/null
+  install -Dm644 default/fonts/omarchy/omarchy.ttf /usr/share/fonts/omarchy/omarchy.ttf && fc-cache -f >/dev/null
   bash test/cli
 '
 ```
 
 The byte-identity audit plus upstream CLI suite is the Arch regression contract.
+Omarchy 4.6's theme tests draw a fallback background with ImageMagick and the
+Omarchy glyph font, which `omarchy-settings` installs on a real system.
 When shared Arch shell behavior changes upstream, run the relevant `test/shell.d`
 tests in the Arch container as well.
 

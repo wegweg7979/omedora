@@ -134,7 +134,8 @@ bin/omarchy commands --check
 omedora/test/fedora/run-integration.sh
 
 docker run --rm -v "$PWD:/repo" -w /repo archlinux:latest bash -c '
-  pacman -Syu --noconfirm --needed jq python git gum ripgrep fontconfig diffutils >/dev/null
+  pacman -Syu --noconfirm --needed jq python git gum ripgrep fontconfig diffutils imagemagick >/dev/null
+  install -Dm644 default/fonts/omarchy/omarchy.ttf /usr/share/fonts/omarchy/omarchy.ttf && fc-cache -f >/dev/null
   bash test/cli
 '
 ```

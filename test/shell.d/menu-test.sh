@@ -236,7 +236,8 @@ assert(
   'menu ranks a shallower equal match above a deeper submenu'
 )
 assert(
-  rankScore('update.omarchy', 'omar') < rankScore('learn.omarchy', 'omar'),
+  // omedora: Update is relabelled Omedora, so score its boost under upstream's label.
+  menu.searchScore(ranked.items, { ...ranked.items['update.omarchy'], label: 'Omarchy' }, 'omar') < rankScore('learn.omarchy', 'omar'),
   'menu ranks an important entry above an equal match'
 )
 assert(

@@ -103,6 +103,11 @@ ALLOW["bin/omarchy-install-ai-cli"]='omarchy-pkg-add-curated "$package" || exit'
 ALLOW["bin/omarchy-update"]='if [[ -z ${OMARCHY_UPDATE_LOGGED:-} ]]; then
 trap '"'"'echo ""; echo -e "\033[0;31m$(omarchy-i18n update.failed)\n\n$(omarchy-i18n update.failedReview)\n\n$(omarchy-i18n update.failedHelp https://omarchy.org/discord)\033[0m"'"'"' ERR'
 
+# menu-test: v4.6.1's important-entry case searches "omar" for Update > Omarchy,
+# which Omedora relabels Omedora (see the menu note below). The case now scores
+# the important entry under upstream's label, so it still tests the boost.
+ALLOW["test/shell.d/menu-test.sh"]='  rankScore('"'"'update.omarchy'"'"', '"'"'omar'"'"') < rankScore('"'"'learn.omarchy'"'"', '"'"'omar'"'"'),'
+
 # omarchy-update-confirm: the release-notes URL becomes a per-distro variable so
 # Fedora links Omedora's releases; the Arch URL is unchanged.
 ALLOW["bin/omarchy-update-confirm"]='  "$(omarchy-i18n update.whatsNew "https://github.com/omacom/omarchy/releases/latest")"'

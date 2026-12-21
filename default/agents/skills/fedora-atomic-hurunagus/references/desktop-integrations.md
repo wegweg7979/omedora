@@ -1,10 +1,32 @@
 # Third-party desktop integrations on the image (phone sync, tray/indicator apps)
 
-Adding something like KDE Connect, LocalSend or an indicator app to the bootc
-image is four decisions, not one: where the packages go, what the package is
-actually CALLED, what the firewall needs, and what starts it in the Hyprland
-session. Verify the first three against the published image in a container so a
-build is the last step, not the debugging step.
+Adding something like KDE Connect, LocalSend or an indicator app to the bootc image is four decisions, not one: where the packages go, what the package is actually CALLED, what the firewall needs, and what starts it in the Hyprland session. Verify the first three against the published image in a container so a build is the last step, not the debugging step.
+
+For the build/install procedure of a local-only Flatpak bundle (manifest, build container, branch, per-user assets, no Flathub publish) → `references/flatpak-local-packaging.md`.
+
+## Choosing the delivery shape
+
+For a self-contained device/phone bridge, the decision is whether the headline
+feature survives the sandbox, not package size:
+
+| Need | Shape |
+| --- | --- |
+| Full feature set plus native integration; image build acceptable | RPM baked into `EXTRA_PACKAGES`; enable its units, add firewall/autostart |
+| Zero image change; headline feature works in the sandbox; only system D-Bus names and a writable download dir | Flatpak (user or system); accept the sandbox limits |
+| Trial only / no build; full features | AppImage; manual updates/FUSE; not a packaged feature |
+
+- A Flatpak can host a daemon if it only talks to system D-Bus names
+  (`org.bluez`, `org.bluez.obexd`, Avahi, notifications) and writes to a sandbox
+  directory. It cannot install a system unit or write `/etc`; a package that
+  ships a system service needs the RPM path or an explicit `--install-*`
+  command the user runs.
+- The usual Flatpak failure is clipboard: privileged data-control may be
+  unavailable, so a clipboard-centric bridge may be RPM-only. Test the headline
+  feature in the actual sandbox, not the README's claims.
+- A third-party app can be Flatpak-appropriate if it does none of the
+  integration work listed under "When a Flatpak is the wrong shape" in
+  `references/adding-a-package.md` and its headline feature survives. Do not
+  apply that "no" wholesale to third-party apps.
 
 ## Where the packages go
 

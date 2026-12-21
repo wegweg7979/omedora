@@ -288,6 +288,37 @@ Archive/preview tools it shells out to (`src/backend/archive.rs`): `bsdtar` + `7
 has 7z, magick, ffmpegthumbnailer, evince-thumbnailer, zstd, unzip, zip and a thumbnailer
 table covering glycin (image/jxl/svg/heif) + ffmpegthumbnailer + gst/gsf + evince.
 
+### Thumbnails are XDG-registry driven — every image/PDF thumbnail needs a `.thumbnailer` package
+
+flea never decodes a grid thumbnail itself. The backend matches the file's MIME type
+against `/usr/share/thumbnailers/*.thumbnailer` and runs the program in the entry's
+`Exec=` (validating `TryExec` too). The only fast paths are the long-lived
+`libffmpegthumbnailer` worker for video, which still exists because ffmpegthumbnailer's
+`.thumbnailer` file is what names it. Consequence for a minimal (lean) image: a box with
+`ffmpegthumbnailer` alone shows blank thumbnails for every photo and PDF, with no error
+logged — and `~/.cache/thumbnails/fail/flea` stays empty precisely because no thumbnailer
+was ever matched (entries there are real decode failures, not missing specs).
+
+What Fedora splits out, and what `build_files/lean/packages/00-desktop.txt` carries:
+
+- images (png/jpeg/webp/heif/jxl/svg) → `glycin-thumbnailer` (ships
+  `/usr/share/thumbnailers/glycin-*.thumbnailer` + `/usr/bin/glycin-thumbnailer`;
+  `glycin-loaders` alone contains only `/usr/libexec/glycin-loaders/2+/*`, no entries,
+  which is what made `glycin-loaders` being installed look like coverage)
+- PDFs → `evince-thumbnailer` (~16 KB; the flagship gets it via `evince` in
+  `omarchy-base.packages`; it pulls `evince-libs`, and `poppler-glib` is already there
+  through flea's own Requires)
+- video → `ffmpegthumbnailer` (already present; its `.thumbnailer` file is the only
+  reason video is not nearly blank too — do not remove it as "the image picker tool")
+- `libheif` ships `heif.thumbnailer` whose `TryExec=heif-thumbnailer` is NOT in the
+  package, so that entry is dead weight on lean; glycin's heif entry replaces it.
+
+Office-doc thumbnails/preview need LibreOffice (`soffice`, deliberately not added on
+lean), and flea's TUI preview/Convert paths exec `pdftoppm`/`pdfinfo` from
+`poppler-utils` (also not on lean; grid thumbnails do not need them).
+To diagnose from a live box: `ls /usr/share/thumbnailers`, `rpm -q glycin-thumbnailer
+evince-thumbnailer`, and `~/.cache/flea/` + `~/.cache/thumbnails/fail/flea` timestamps.
+
 ## Delivery shape (house pattern — icloud-for-omarchy / hyprglaze)
 
 1. `~/Work/flea-rpm` → `github.com/wegweg7979/flea-rpm`: `rpm/flea.spec` +

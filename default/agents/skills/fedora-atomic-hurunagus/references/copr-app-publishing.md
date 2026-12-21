@@ -373,6 +373,18 @@ repository metadata states file length: 197044
   `create_from_scm(...)`, and delete the failed record so the project has one build.
 - Prefer choosing the route ONCE per release: if a tag is going to exist, skip the
   uploaded-SRPM seed entirely and build only from the tag.
+- **A release pushed in one sequence spawns one webhook build PER PUSH, all at the
+  same NVR.** The tag-archive ritual (push spec bump → push tag → push `.sources`
+  pin) fires the webhook three times within a minute when the project has one; the
+  builds sit `pending` together and the two whose imported tree still carried the
+  previous release's `.sources` hash are the ones to drop. Read the build list
+  immediately after the final push, keep ONLY the build created by the pin commit
+  (the latest submission), and cancel+delete the others BEFORE any of them
+  succeeds — otherwise two artifacts at one NVR hit the inconsistent-length failure
+  above. `cancel`/`delete` are POSTs, not DELETE: `POST /api_3/build/cancel/<id>`
+  and `POST /api_3/build/delete/<id>` (basic auth as `login`+`token` from
+  `~/.config/copr`), both answer 200; verify with the public build list that one
+  `pending`/`running` build remains before starting the watcher.
 - **A build still RUNNING when the spec must change is the other case** — cancel it
   first (no artifact, so no NVR conflict), delete its record, then push and resubmit;
   that order is in the ceiling subsection above. Deleting the whole PROJECT is for the
@@ -388,6 +400,78 @@ invisible. Finish by downloading the package on a host that is not the build box
 dnf5 -y --refresh --repofrompath=<n>,<repo_url>/fedora-45-x86_64/ --repo=<n> \
   download <app> --destdir "$OUT" && rpm -qlp "$OUT"/*.x86_64.rpm
 ```
+
+## A Fedora Qt MINOR bump makes every QML app uninstallable — rebuild the fleet
+
+Qt's private-API symbols are versioned per MINOR release (`libQt6Qml.so.6(Qt_6.11_PRIVATE_API)`)
+and `qt_add_qml_module`-built apps link them, so an app built in COPR against Qt 6.12
+cannot install beside Qt 6.11 — and **dnf does not fail, it settles for the newest
+build that still fits** (measured: a green `:lean` build installed `huruwave-0.2.3`
+while `0.4.2` was in the repo, because 0.4.x needed `Qt_6.12` and the image carried
+6.11.2-3). Green build, month-old app. Nothing in the image build's exit status
+shows it; only the installed NEVRA does.
+
+- **Diagnose with requirements, not versions.** On the built image, list what is
+  pinned to the OLD minor: `for p in $(rpm -qa); do rpm -qR "$p" | grep -q
+  Qt_6.11_PRIVATE_API && echo "$p"; done | sort -u` (the `rpm -qa --qf '[%{NAME}\t%{REQUIRENAME}]'`
+  form aborts with "array iterator used with different sized arrays"). For a
+  candidate artifact, download it and read `rpm -qpR <rpm> | grep -oE 'Qt_6\.\d+_PRIVATE_API'`.
+- **The list splits in two.** Fedora's own packages (qt6-*, kf6-*, kde-*, fcitx5-qt6,
+  gstreamer1-plugins-good-qt6, layer-shell-qt) come back with the distro's mass
+  rebuild. The user's COPR packages do NOT — each needs its own rebuild in COPR.
+- **Rebuild an SCM package in place:** `POST /api_3/package/build` with
+  `{ownername, projectname, package_name}` — it reuses the stored clone_url/committish/
+  spec/subdirectory, so no re-submission and no risk of building the wrong tree.
+  Verify the stored committish is the version you want FIRST: one project had
+  `committish: v0.1.7` while the repo served 0.1.18, and a bare rebuild would have
+  published an older release. If it is stale, repoint it
+  (`POST /api_3/package/edit/{owner}/{project}/{pkg}/scm` with `{"package_name":
+  <pkg>, "committish": "v<new>"}` — package_name IS required in the body, same trap
+  as add) and then build.
+- **An `upload`-type package has no source to rebuild from** (`source_type: upload`),
+  so build a fresh SRPM locally and upload it. The multipart shape is NOT a bare
+  file: form fields `ownername`, `projectname`, `project_dirname` plus the file
+  under field name **`pkgs`** with `Content-Type: application/x-rpm`; a bare upload
+  answers `Did not attempt to load JSON data because the request Content-Type was
+  not 'application/json'`. Build the SRPM from the released tag archive in a
+  container of the user's image (`rpmbuild -bs --define "_topdir /rpmbuild" <spec>`
+  with `Source0`'s tarball in `SOURCES/`) — same NVR as before, new ABI.
+- **A same-NVR rebuild makes repodata and the file disagree for a few minutes:**
+  `dnf download` then dies with `Inconsistent server data, reported file
+  Content-Length: 415848, repository metadata states file length: 392891` and even a
+  checksum mismatch for the .src.rpm. That is the repodata catching up, not a broken
+  build — retry with `--refresh` after a couple of minutes. (Permanent version: two
+  builds left at one NVR, see the duplicate-NVR section above.)
+- **Order matters: every rebuild must be PUBLISHED before the image build starts.** A
+  flagship build launched six minutes before quickshell's rebuild landed, so it met the
+  old, old-minor-linked shell — which is exactly what gave the next step something to
+  downgrade. Poll the rebuilds to a terminal state, then dispatch the image.
+- **NEVER force the Qt move with `dnf5 -y --refresh upgrade 'qt6*' …` — dnf answers it by
+  DOWNGRADING an app, and the build stays green.** Measured: with the shell still linked
+  to the old minor, the forced move pulled Fedora's ancient `quickshell 0.2.1`, removed
+  the real `0.3.2`, and published that as `:latest`. Nothing needs the move anyway: a
+  package installed FRESH resolves against the newest Qt by itself (measured in a
+  container of the lean base: `dnf5 install huruwave …` → `huruwave-0.4.2` beside
+  `qt6-qtbase-6.12.1`).
+- **Fix it with a READ-ONLY guard that refuses to publish, placed after the apps install
+  and before the COPRs are disabled.** Two conditions, both cheap and both read-only:
+  - every installed package that links a Qt private API must link the INSTALLED minor —
+    iterate `rpm -qa --qf '%{NAME}\n'`, read `rpm -qR <pkg> | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API'`,
+    and fail on a mismatch. Measured: fires on 41 packages when the minor is forced wrong,
+    and PASSES on a merely old but consistent image (it tests coherence, not newness);
+  - the installed `quickshell` must equal `dnf5 -q repoquery --available --latest-limit=1
+    --qf '%{VERSION}' quickshell` — this is what catches the downgrade above, because a
+    same-NVR ABI rebuild keeps the version string while a real downgrade does not.
+  `exit 1` on either, and print both versions: **a non-zero `dnf5` does not stop `build.sh`**
+  (no `set -e`), so a guard that only warns publishes the thing it was meant to stop.
+- **Prove the fix in a container of the BASE image, not by reasoning:** enable the repos,
+  install the apps, read `rpm -q huruwave qt6-qtbase` → e.g. `huruwave-0.4.2` with
+  `qt6-qtbase-6.12.1`. Check both lines this way: the lean base
+  (`quay.io/fedora/fedora-bootc:45`) may carry no Qt at all (fresh installs then resolve
+  to the newest Qt themselves), while the flagship's `ublue-os/base-main` carries its own
+  Qt/KDE set whose move depends on the Fedora rebuilds existing. Test the GUARD the same
+  way before trusting it: inside the published (old but consistent) image it must PASS,
+  and with the minor forced to a wrong value it must exit 1.
 
 ## Releasing: fetch first, and know what a pushed tag commits you to
 

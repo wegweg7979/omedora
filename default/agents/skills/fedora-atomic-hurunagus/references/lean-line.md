@@ -502,8 +502,12 @@ The other 63 are correct to be missing, and saying why is part of the audit: dro
 features (`firefox`, `cliamp`, `dotnet`, `tailscale`, `voxtype`, printing, fingerprint,
 `ibus-hangul`), per-user installs (`gh`, `hermes`, the agent CLIs), `sbverify` (the sign
 phase installs it, so it is absent only in unsigned builds), standalone Omarchy apps
-nobody launched (`hype`, `omacalc`, `omasnap`, `monologue`, `signed`), and positional
-noise from QML/Lua. Turn the residue into a committed `intentional-absent.txt` if this
+nobody launched (`hype`, `omacalc`, `monologue`, `signed`), and positional
+noise from QML/Lua. **`omasnap` sat in that residue once and was not benign** —
+`omarchy-capture-screenshot` execs it, so filing an unfamiliar token under "standalone app,
+nobody launches it" is exactly how the sweep hides a real gap. Grep the token's callers
+(`grep -rn '<token>' /usr/share/omarchy /usr/bin/omarchy-*`) before putting it in the noise
+column. Turn the residue into a committed `intentional-absent.txt` if this
 becomes a build gate; until then the sweep is a manual last step before publishing.
 
 ## Reading a rebase diff: "N downgraded" is the build's repo snapshot, not the commit
@@ -580,6 +584,116 @@ trying to drive it.
    boot before fixing it: `journalctl -b -2 --no-pager -o cat | grep -c '<unit>: Failed'`.
    That is what separated the dbus-monitor denial and the podman wait unit from the
    real package gaps, and it is the difference between a fix and a wildcard change.
+
+## Lean does not rebuild on push, and weakness is silent
+
+**`build-lean.yml` is `workflow_dispatch` only.** Measured 2026-12: a commit that changed
+`build_files/lean/packages/30-host.txt` produced a flagship run and **no** lean run at all
+(`gh run list --workflow build-lean.yml` still showed the previous one at an older commit).
+So a lean fix is invisible until someone dispatches it
+(`gh workflow run build-lean.yml --ref main`), a lean box can trail the repo by weeks, and
+"I fixed it in the package list" is not the same claim as "lean has it". After any lean
+change: dispatch by hand, watch it, then prove the binary inside the PUBLISHED image —
+`podman run --rm --entrypoint /bin/sh ghcr.io/wegweg7979/hurunagus-hyprland:lean -c 'command -v <binary>'`
+— never in the manifest alone. `-f fresh=true` only when a package layer must be rebuilt.
+
+**The shape behind every lean feature gap: the wrapper ships, its backend does not.** Lean
+carries the desktop's *front* half — the script, the panel, the unit, the daemon — and not
+the tool that half calls, so the feature dies with nothing in the log. Four measured
+instances of one class: `speech-dispatcher` without `speech-dispatcher-utils` (no
+`spd-say`, urgent pages silent), `brightnessctl` without `ddcutil` (external monitors: the
+wrapper hands them to `omarchy-brightness-display-ddc`, which execs a missing `ddcutil` and
+exits 1, so the brightness keys do nothing), `avahi` without `nss-mdns` (`<name>.local`
+resolves nothing while every daemon looks healthy), and `grim`/`slurp` without `omasnap`
+(`omarchy-capture-screenshot` ends in `exec omasnap --notify …` and `omarchy-clipboard-open`
+execs it for an image on the clipboard, so PRINT and the screenshot menu row do nothing at
+all and nothing is logged — lean named the pre-4.5 capture tools and omitted the one 4.5
+calls). Each was named on `omarchy-base.packages` and absent from the lean lists.
+
+- **The audit unit is a CAPABILITY, not a package**: for each thing the desktop does, name
+  the script/unit/widget that does it, then the binaries that half calls, and check those
+  binaries inside the built image with `command -v`. A wrapper that exists proves nothing.
+- **`rpm -q --whatrequires <pkg>` answering *nothing* on the flagship means it must be named
+  on BOTH lists.** Weakly-satisfied packages (`speech-dispatcher-utils`, `nss-mdns`) arrive
+  there by luck and leave the flagship the same way on a metadata-only rebuild.
+- **A package can be the permission, not only the binary.** `ddcutil` also ships
+  `60-ddcp-i2c.rules`, which is what gives the seated user the ACL on `/dev/i2c-*`; without
+  it the devices stay `crw------- root root` even if something else could drive them.
+  Compare across boxes in one line: `ls -l /dev/i2c-0` (flagship `crw-rw----+`, lean
+  `crw-------`) plus `rpm -q ddcutil` on the lean box.
+- **Diagnose a "feature does nothing" report by comparing the two lines first**, not by
+  reading manifests: `/usr/lib/os-release` (`NAME`/`OSTREE_VERSION` — `hurunagus-hyprland-lean`
+  vs `hurunagus-hyprland`), then `command -v <backend>` on both boxes.
+- **The gate now ships: `build_files/capabilities.tsv` + `build_files/check-capabilities.sh`.**
+  `capabilities.tsv` is one line per feature — `feature<TAB>binary<TAB>why` — naming the
+  binary a user's key actually calls; `check-capabilities.sh` reads it and fails the build
+  listing every miss with its reason. It runs as the LAST step of `phase_base` in both
+  `build_files/lean/build.sh` and `build_files/build.sh` (`bash /check-capabilities.sh
+  /capabilities.tsv` — `COPY build_files /` puts both files at the image root), so one list
+  answers to both lines and a feature cannot land on one without its backend.
+  - Adding a feature = add its package to BOTH lists plus one row here. A row for a tool the
+    payload never calls only invents work.
+  - Dogfood it against a booted box before trusting it: `bash
+    build_files/check-capabilities.sh build_files/capabilities.tsv` on the lean host
+    reproduced exactly the two known gaps (`ddcutil`, `spd-say`) and nothing else, and
+    returned 0 for a list that box satisfies.
+  - It proves a BINARY exists, never that a stream or a device works: RAOP sinks
+    (`pipewire-config-raop`), `vainfo`, `pactl list short sinks` and udev permissions still
+    need a booted box.
+  - **A row can be stale and let the gate pass on a DEAD feature.** A row states the binary
+    the wrapper execs TODAY, so re-read the wrapper's `exec` line before trusting it:
+    `build_files/capabilities.tsv` still carries `screenshot grim omarchy-cmd-screenshot`,
+    which passes on lean because `grim` is in `00-desktop.txt` — while the command a key
+    actually calls is `omarchy-capture-screenshot`, whose exec is `omasnap` (not installed).
+    When a feature is reported dead, open the script the keybinding / menu row names
+    (`/usr/bin/omarchy-<cmd>`), read its `exec` / `exec omasnap`-style line, `command -v` THAT
+    binary and `rpm -q` its package, then grep both manifests for the package. Fix the row
+    together with the package so the gate cannot stay green on the next omission.
+  - **A keypress that does nothing logs nothing** — there is no journal trace for a missing
+    exec target. Diagnose from the wrapper, not the log.
+  - **A fifth shape has no binary to `command -v` at all: a feature discovered through an
+    XDG registry entry.** Flea never decodes a grid thumbnail itself — it looks the MIME
+    type up in `/usr/share/thumbnailers/*.thumbnailer` and runs that entry's `Exec=` — so
+    on lean every photo and PDF showed blank, with no error, while `ffmpegthumbnailer` and
+    a `libheif` entry (whose `TryExec=heif-thumbnailer` is not in the package) made the
+    list look covered. `ls /usr/share/thumbnailers` and `dnf5 repoquery -l <pkg>` to see
+    which entries a package actually ships; the Fedora split is `glycin-thumbnailer`
+    (images — `glycin-loaders` alone has no `.thumbnailer` file) + `evince-thumbnailer`
+    (PDFs, ~16 KB; flagship got it via `evince`). Neither shows up in the capability sweep
+    because no script names the program. Detail: `references/flea-port.md`.
+  - **Two read-only diagnostics that waste a turn on this host:** `rpm-ostree status` has no
+    `--no-pager` flag (unlike journalctl/systemctl), and a broad `journalctl --user | grep
+    <word>` drowns in hermes `systemd-run` scopes that journal the agent's whole command
+    line — filter with `-t <tag>`, `-u <unit>`, or an exact message fragment, and never
+    grep the full journal for a word your own command contains (it matches itself).
+
+### Requirements, not parity (the line's direction)
+
+**Lean is the intended end state; the flagship retires once lean covers his needs.** A lean
+gap is therefore decided against the FEATURE inventory (`docs/feature-inventory.md` and its
+KEEP/CUT verdicts), never against flagship parity. Measured: the installed sets differ by
+**794 packages** (2,252 vs 1,536), and most of that is flagship weight lean is right to
+lack — 140 `*-devel`, 137 `default-fonts-*` language packs, the CUPS printing tree (already
+`cut` in the inventory), and the GNOME block (`gnome-control-center`, `orca`,
+`gnome-disk-utility` …) that a `fedora-bootc` base cannot even carry. Reconcile group by
+group before touching a list, and label each one: real gap / deliberate cut /
+flagship-only weight / needs a decision.
+
+**A package named on the flagship is not evidence that anything calls it.** Grep the
+payload for the call before adding a binary to the lean lists or to `capabilities.tsv`:
+`pamixer` sits in `omarchy-base.packages` while the bar's volume path is `wpctl` + `pactl`
+(`Commons/UntypedInput.qml`), and `omarchy-read` falls back through `paplay` → `pw-play` →
+`mpv` — both looked like missing audio halves and neither is. Ask the same question the
+other way round to find the real ones: `grep -rn '<tool>' /usr/share/omarchy
+/usr/share/omarchy/default/systemd`.
+
+**An app that shells out to a tool must resolve it and say so when it cannot.** The same
+wrapper/backend class from the app side: a detached child with `>/dev/null 2>&1` hides a
+missing program completely (fleetmsg's urgent speech called an absent `spd-say` for weeks).
+Search explicit candidate paths first (`/usr/bin`, `/usr/sbin`, `/usr/local/bin`) then
+`QStandardPaths::findExecutable`, fall back to the engine underneath (spd-say → `espeak-ng`),
+and emit one journal line when nothing resolves — and unit-test that whatever the resolver
+returns is executable.
 
 **Quote digests, version labels and run ids only from output printed in the same turn.**
 They cannot be reconstructed from memory — reciting them produced a report that had to be

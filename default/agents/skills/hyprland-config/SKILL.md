@@ -559,6 +559,32 @@ Always-on rules for that work:
   panel does. `hyprctl eval` changes the live config only, so a later `hyprctl reload` re-reads
   `monitors.lua`, which carries no `disabled` rule, and the display comes back: any reload-driven
   loop re-lights a screen the user switched off.
+- **A display switched back on keeps its rule — `disabled = false` is enough.** Verified by
+  cycling an output through the bar's monitor panel: after the re-enable `hyprctl monitors all`
+  showed the pinned mode *and* position intact (`1920x1080@120.00000 at 1920x0`, exactly what
+  `monitors.lua` names). Do not "fix" such a toggle by replaying mode/position/scale; the wrapper's
+  claim that the rule survives is accurate.
+- **A `disabled: true` read right after a toggle may be the OFF half of the cycle, not a failed
+  re-enable.** Take the reading twice, or ask for the sequence (off then on? once or twice?), before
+  writing a fix — one snapshot after the action cannot distinguish "the enable did not take" from
+  "he has not enabled it yet". Re-read `hyprctl monitors all` immediately before quoting state at
+  all: it changes under you while the conversation is still going.
+- **Journal greps match the agent's own tool output.** `journalctl --user … | grep -i monitor`
+  returns the `bash -c` lines of your own commands (they land in the user journal), which reads as a
+  wall of self-inflicted hits. Filter by the owner instead: `journalctl --user -b -o short-iso
+  _COMM=Hyprland _COMM=quickshell _COMM=hyprctl` (repeat the match to OR) — and keep `-o short-iso`
+  so you know which process spoke. Hyprland's own monitor add/remove lines are below the level the
+  journal keeps by default, so the shell's lines are often the only witness to a monitor event.
+- **Capture before asking him to reproduce it.** Start
+  `journalctl --user -b -f -o short-iso _COMM=Hyprland _COMM=quickshell | tee <scratch>/cap.log`
+  as a background process with `notify` patterns for the words that matter (`monitor`, the plugin
+  id, an error word). It idles for free and turns "I had some errors" into a quotable line; kill it
+  when he says the investigation is done.
+- **A first-cycle quickshell warning is bookkeeping, not a fault:**
+  `WARN quickshell.hyprland.ipc: Got removal for monitor "X" which was not previously tracked`
+  fires when the shell never saw that output *added* — typically a display that was off when the
+  shell started or rebuilt its list. It is one-shot: the next clean cycle logs nothing, Hyprland
+  logs nothing, `hyprctl configerrors` is empty. Say that instead of patching the panel.
 - **`~/.config/hypr/*.lua` ship as commented templates.** Grepping them for `dpms`/`misc` and
   finding nothing proves nothing - the effective values come from `/usr/share/omarchy/default/hypr/`.
   Read the packaged file, or ask the compositor: `hyprctl getoption misc:mouse_move_enables_dpms`.

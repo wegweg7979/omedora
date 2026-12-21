@@ -25,12 +25,37 @@ What the payload can and cannot carry is a different question; that is the
    git sha, and the files can be read straight out of the published RPM.
 4. **Image change → hurunagus-hyprland** (`~/hurunagus-hyprland`, branch `main`).
    A push to `main` triggers `build.yml` ("Build container image");
-   `build-disk.yml` is a separate `workflow_dispatch` for an ISO. **Never rebase a
+   `build-disk.yml` is a separate `workflow_dispatch` for an ISO, and `build-lean.yml`
+   is `workflow_dispatch` only too, so this push publishes `:latest` and nothing else
+   (§"Which line does a push build?"). **Never rebase a
    box from here** — that is his action. Do not plan a boot-test on a second
    machine into the sequence as if it were required: he does not test every image
    that way, so ask instead of assuming it.
 5. Watch the image run and confirm the NEVRA it actually installed, rather than
    reporting the trigger as the outcome.
+
+## Which line does a push build? `:latest` yes, `:lean` no
+
+A push to `main` publishes `:latest` only. `build-lean.yml` is `workflow_dispatch` **only** —
+its own header says a push never publishes `:lean`, because moving what boxes auto-update from
+is meant to be a deliberate act. So read `rpm-ostree status --booted` first; it decides the
+sequence:
+
+- **box on `:latest`** — push, watch the run.
+- **box on `:lean`** — push (that run only clocks `:latest`), then
+  `gh workflow run build-lean.yml` and watch **both** runs; ids and their shas come from
+  `gh api repos/<owner>/<repo>/actions/runs?per_page=3`. Reporting the push's green run as
+  "shipped" while the box's own line is untouched is the failure this section prevents, and it
+  looks identical to success.
+
+Prove the change from the PUBLISHED artifact, never from a run's conclusion: `podman pull` the
+new digest, then inside `podman run --rm --entrypoint /bin/sh <img> -c '…'` read `rpm -q <pkg>`
+plus `systemctl is-enabled <unit>` — an installed daemon whose unit answers `disabled` is the
+half-shipped shape, and package presets never fire inside a build container. In the run log,
+grep the package's own install line and `check-capabilities: all N features have their
+backend`. Match `skopeo inspect --no-tags docker://<img>`'s `org.opencontainers.image.version`
+(`latest.<date>-<sha>`) against your commit sha: the only proof the image you read is the one
+you shipped.
 
 ## Watching a COPR build with no token
 

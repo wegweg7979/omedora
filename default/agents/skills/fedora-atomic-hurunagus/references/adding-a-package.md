@@ -9,10 +9,49 @@ sanctioned.
 
 **A green build must never hide missing or broken software — the user's rule, stated as: problem with software → red build → no update → no problem.** A green build publishes, the host updates and reboots, and the user finds the app broken on a machine they can no longer trust. So in `build_files/build.sh` every install of SHIPPED software is unguarded: `curl | bash` installers, GitHub-release binaries, downloaded RPMs, `dnf5 install`, and the `enable_unit`/payload steps all abort the build on failure. There is NO "optional package" tier — `install_packages` retries one package at a time only to NAME the failures, then returns 1 (the required/optional case list was deleted for this reason). A dead release URL or a COPR that never reached `succeeded` is exactly what should go red. **One sanctioned exception: cliamp**, guarded on purpose with the user's ruling — it is a media player they actually use but not part of the desktop's function, so a dead release URL must not block an update carrying fixes for everything else. Two more deliberate tolerances that are NOT software: `install-system-flatpaks.sh` ends `exit 0` on purpose ("flatpaks don't matter" — it retries every boot and prints what failed), and `enable_unit` still SKIPS a unit that is not in the image (`docker.socket` is requested while the Docker stack is excluded). The rest of the `|| true` sites are cleanup: disabling base-image units/timers that may not exist, the stock-kernel removal (a later strict check catches a double kernel), CJK font removal, `restorecon` when the tool is absent, and log-only lines. When adding anything new, match that split rather than reaching for `|| echo "warning: …"`.
 
+**A compiled app is built in a throwaway stage, not in the final image.** Installing the
+`-devel` packages into the final image can replace a runtime compatibility package it already
+ships — on F45, `SDL2-devel` is satisfied by `sdl2-compat-devel` and swaps `sdl2-compat`
+2.32.74 → 2.32.76. Compile in a `fedora:45`/target-release stage, `COPY --from` the binary,
+and ship only the runtime libs the binary actually needs (`ldd` inside the final image proves
+it). The `build.sh` inline-compile path is the fallback only for tiny apps whose `-devel` set
+is provably removable — and even then run `dnf5 install --assumeno` first to see whether the
+install swaps a package the image already carries.
+
 When the user says "we should add X to the image", the deliverable is an item-by-item
 plan (file, line range, one-line reason each) with **no edits until they say go** — this
 user runs the build and the push themselves; the agent drafts and verifies. Establish
 these facts read-only first:
+
+**Intake: is this third-party project safe and sane to add?** Before any package work,
+answer from evidence, not the README's feature table:
+
+1. **Canonical source and release.** If the URL is a fork, check the API `fork`/
+   `parent` and compare HEAD with upstream. A fork made for convenience is a build
+   source, not a distribution — use upstream's releases/COPR unless you are
+   deliberately patching. Check the license, whether the repo ships binaries
+   (source-only is better), and that CI builds from tags and runs tests before
+   publishing.
+2. **Provenance and security.** Read the published security advisories and their
+   patched versions; confirm the version you would bake is past every fix. Check
+   release artifacts for signing/checksums (unsigned assets need a pinned hash or
+   a source build), and grep `daemon`/`core` for hardcoded external hosts,
+   telemetry, and `curl|bash`/`eval` in install scripts. A bridge may legitimately
+   call a third-party API for icons/metadata — decide whether that egress is
+   acceptable; an unusual commit author (bot/agent) is not a finding by itself,
+   read the diff. Check data handling too: what the daemon logs and stores, at
+   what permissions, and whether plaintext PII (recipients, message contents)
+   lands in logs or backups — an encrypted store does not make a 0644 log safe.
+3. **Runtime fit on this image.** Measure the closure in the published image
+   (`dnf5 install --assumeno`), then install that exact RPM into the published
+   image in a container and run the daemon under a private session bus; prove the
+   listener/behavior it exists for. A green build must never be the first proof.
+
+If the project fails intake, say so and stop — do not bake around a known
+unfixed security issue or a feature the package cannot deliver. Record the
+version, closure size, and smoke-test result with the plan so the next person
+does not re-litigate it. For a third-party bridge, the RPM/Flatpak/AppImage
+decision is in `references/desktop-integrations.md`.
 
 **A tool that no repo carries (pypi/uv only) is a fourth delivery shape.** A python CLI
 with no Fedora and no COPR package — `edge-tts` was one — gets vendored, never
@@ -67,6 +106,8 @@ daemon offers one — this is the fallback, and the grep is what makes it safe.
 3. **Do its defaults even fire here?** Check the tool's default target against the real fstype: `stat -f --format=%T /` is `overlayfs` (composefs) while `/var`, `/etc`, `/sysroot`, `/var/home` are btrfs subvolumes of ONE device. A tool defaulting to `/` will no-op **and exit 0**, so it reads as success. Pick the replacement path from `findmnt --types btrfs` rather than assuming.
 4. **Find the override seam.** Sysconfig-era packages source `/etc/sysconfig/<name>` and then `/etc/default/<name>` — the LAST one wins, so ship your own `/etc/default/<name>` from `system_files/` and leave the rpm-owned file pristine. Plain systemd packages want a `.d/` drop-in or a preset.
 5. **Enumerate the enabling step separately from the install.** `systemctl` calls made by a package's own refresh script are silenced inside a container build, so scriptlet-generated schedules (timer drop-ins) do not exist yet: run the package's generator once at build time AND enable the unit explicitly through the guarded `enable_unit` wrapper.
+   - **Prove the PAIR in the PUBLISHED image, on BOTH images, before writing a line.** Two cheap reads answer whether the package is there on purpose and whether it is actually switched on: `rpm -q <pkg> && rpm -q --whatrequires <pkg>` plus `dnf5 repoquery --installed --qf '%{name}: %{reason}\n' <pkg>` (inside `podman run --rm --entrypoint /bin/bash <image> -lc '…'`), and `systemctl is-enabled <unit>` in that same container. A reason of **`Weak Dependency`** with an empty `--whatrequires` means the package is present BY ACCIDENT — name it (`EXTRA_PACKAGES` on the flagship, `build_files/lean/packages/*.txt` on lean) so it is an intent rather than a side effect of some Recommends. `is-enabled` answering **`disabled`** is the half that actually matters and is missing, since package presets do not fire in the build container: add `enable_unit <unit>` to that line's services group. Measured shape of this trap: the flagship shipped the daemon's rpm with its unit disabled while the lean line had neither, and on the box that reads as "the app is installed and nothing works".
+   - **Never hand the user a static-tarball or other hand-rolled install for something the image will carry.** A hand-written `/etc/systemd/system/<unit>.service` overrides the packaged `/usr/lib/systemd/system/<unit>.service` after the rebase and keeps execing the old path, and binaries parked in `/var/opt` or `/usr/local` are invisible to `rpm -V`, `dnf5 remove` and the capability gate. When sudo on the box needs a password (it does on these hosts), stop at ONE prepared script — `write_file` it into the scratch dir and give a single `sudo bash <path>` line — and say plainly that nothing was installed, instead of walking them through sudo commands they must retype.
 6. **State what you are deliberately NOT adding** and why (extra timers the package drags in), plus the post-deploy verification commands.
 
 Worked example with the full config table, the generated-schedule mechanics and the

@@ -23,6 +23,14 @@ Use this skill when the user asks to:
 - Install/manage third-party plugins via `hyprpm` or `hipe`
 - Debug a plugin that fails to load or crashes Hyprland
 
+**A bar widget, panel, menu row or OSD is NOT one of these — check before searching for a repo.**
+Those are Omarchy *shell* plugins: `~/.config/omarchy/plugins/<id>/{manifest.json,*.qml}`, QML on
+Quickshell, enabled with `omarchy plugin enable|disable`, driving the compositor through
+`hyprctl eval 'hl.monitor(…)'` and friends rather than through `PluginAPI.hpp`. There is no `.so`
+behind a panel, so hunting `~/Work` for a "hyprland plugin" repo finds nothing and burns the turn.
+For that work load `omarchy-panel-plugins` (full-screen panels), `omarchy-bar-modules` (bar rows) or
+`quickshell` — and note a user clone lives in `~/.config/omarchy/plugins/`, never under `/usr`.
+
 ## Two kinds of plugins
 
 | Kind | Language | Access | Load path | Use case |

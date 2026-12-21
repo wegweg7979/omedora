@@ -37,11 +37,9 @@ eval "$(bash scripts/wayland-env.sh)"   # WAYLAND_DISPLAY, XDG_RUNTIME_DIR, HYPR
   owned by the current user whose environ CONTAINS `WAYLAND_DISPLAY`; confirm it with
   `hyprctl -j monitors` before trusting it.
 - **If the user is sitting at the machine, ASK FIRST.** "Is the panel open, what does it say?" is one word of their attention and beats a screenshot, a `/proc` scan and a scratch-profile rerun every time — measured the other way round: five minutes of forensic probing to answer a question their eyes already had, which they called out. Pixels and CDP are for when nobody is there to look (remote box, away from keyboard, or verifying after the fact).
-- **Prove GUI claims from pixels, not exit codes.** `hyprctl clients` gives
-  class/title/size/at (window existence); `grim <file>` + `vision_analyze` on the PNG is
-  how you verify what is actually rendered — that a gallery shows real previews rather
-  than placeholder icons, or which entries a file manager's sidebar really lists. A live
-  process is not a rendered window.
+- **Prove GUI claims from pixels, not exit codes.** `hyprctl clients` gives class/title/size/at (window existence); `grim <file>` + `vision_analyze` on the PNG is how you verify what is actually rendered — that a gallery shows real previews rather than placeholder icons, or which entries a file manager's sidebar really lists. A live process is not a rendered window.
+
+**A window can be real and still frozen.** Mapping proves only that a surface exists; a port that blits one bitmap before the event loop ships a window that maps, plays audio and looks like a GUI while the picture never changes. For anything that should animate, the draw must be inside the event/beat loop and redraw every frame; verify with two `grim` frames ~1 s apart of the app's own rect — they must differ where the app owns pixels (beat dots/status), not merely be non-black. Compare a control element that should change so a dark or empty window isn't mistaken for a static image. For a mouse-driven app, click a known control and confirm its state/audio change (log or sink input), not just the pointer.
 - **Measure colour; never report a colour defect off a vision description.** The model
   reads a small amount of a soft accent as "white/grey/monochrome" — it called a
   correctly-themed window "entirely greyscale" while the render carried the theme's
@@ -70,11 +68,9 @@ eval "$(bash scripts/wayland-env.sh)"   # WAYLAND_DISPLAY, XDG_RUNTIME_DIR, HYPR
   `time-pos` advancing plus a populated `audio-out-params` (`samplerate`,
   `channel-count`) is the proof audio is flowing, where a window title saying "playing"
   is not. Probe: `scripts/mpv-ipc-probe.py`.
-- **Stop a test instance when the check is done** — the user is often away, and leaving
-  audio playing on their session is an intrusion. Kill by exact name or with the
-  `/proc`-scanning script (never `pkill -f` from an agent shell, see below), and if a
-  sink-input is still active afterwards, name its owner before touching it: it is
-  usually their own player, not yours.
+- **Stop a test instance when the check is done** — the user is often away, and leaving audio playing on their session is an intrusion. Kill by exact name or with the `/proc`-scanning script (never `pkill -f` from an agent shell, see below), and if a sink-input is still active afterwards, name its owner before touching it: it is usually their own player, not yours.
+
+For an audio app the user asks to stop, prove it is gone: no process by its name and no sink input owned by it (`pactl list short sink-inputs`; if one remains, `pactl list sink-inputs` names the owner). A flatpak instance or zombie can linger and keep the stream alive, and a pause/mute only silences the app while it keeps running.
 - **Sweeping the test artifacts afterwards is two cleanups, and one of them can break
   your own shell.** On the remote box the copied binary lives in `~/.cache/<app>-test` —
   remove that directory and confirm it is gone; a test started with `systemd-run

@@ -210,6 +210,7 @@ history - the panel/connector/cable mapping does. Record it in every report:
     `hyprctl reload`, with permission) is only a quick confirmation of a bandwidth theory - the panel was
     seen running its full rated 120Hz again after a cable swap, so a lower rate is not the fix and must
     not be left in place as one. DisplayPort is the durable answer.
+- **A board's DP outputs can live in USB-C ports.** On a Minisforum Venus-series mini PC (Alder Lake-P Iris Xe) there is no `/sys/class/typec` and no Thunderbolt subsystem, yet `DP-1`/`DP-2` DRM connectors exist: they are the USB-C sockets carrying DisplayPort Alt Mode wired straight through. The port looks like USB-C, so the fix cable is USB-C (source, PC) → DP (monitor), not DP→DP. Do not tell the user the box has no DP-capable USB-C just because `typec` is absent; check `lspci` for the iGPU plus the `DP-N` connector names and the DMI product name.
 - What a panel advertises is readable: `cat /sys/class/drm/card*-<CONN>/edid` (256 B, unprivileged)
   and the per-connector mode list in hyprland.log (`drm: Mode N: 1920x1080@120.00Hz (preferred)`).
   Do not hand-roll an EDID parser for the HDMI max-TMDS field to "prove" a bandwidth theory - CTA

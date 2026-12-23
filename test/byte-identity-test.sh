@@ -225,6 +225,30 @@ ALLOW["default/omarchy/omarchy-menu.jsonc"]='  "setup.default.browser.chrome": {
 # shows up in the audit output. Unwind an entry when the feature lands upstream
 # (the next pin then carries it and the file drops out of the modified set —
 # the stale-entry guard below says so).
+# Upstream's route assertions for commands Omedora prunes are skipped, not
+# deleted: each jq/pass pair moves inside an `if [ -x bin/<cmd> ]` guard, and the
+# tokyo-night background case is guarded on a theme that ships no stills. A
+# quoted heredoc because the jq filters carry single quotes.
+IFS= read -r -d '' 'ALLOW[test/cli]' <<'ALLOW_CLI' || true
+jq -e '.commands[] | select(.binary == "omarchy-install-gaming-xbox-cloud" and .route == "omarchy install gaming xbox-cloud" and .filename_route == "omarchy install gaming xbox cloud" and (.routes | index("omarchy install gaming xbox cloud")))' "$commands_json_file" >/dev/null
+pass "Xbox Cloud installer keeps hyphenated canonical route"
+jq -e '.commands[] | select(.binary == "omarchy-install-gaming-xbox-controllers" and .route == "omarchy install gaming xbox-controllers" and .filename_route == "omarchy install gaming xbox controllers" and (.routes | index("omarchy install gaming xbox controllers")))' "$commands_json_file" >/dev/null
+pass "Xbox controller installer keeps hyphenated canonical route"
+jq -e '.commands[] | select(.binary == "omarchy-remove-gaming-xbox-controllers" and .route == "omarchy remove gaming xbox-controllers" and .filename_route == "omarchy remove gaming xbox controllers" and (.routes | index("omarchy remove gaming xbox controllers")))' "$commands_json_file" >/dev/null
+pass "Xbox controller remover keeps hyphenated canonical route"
+jq -e '.commands[] | select(.binary == "omarchy-install-gaming-geforce-now" and .route == "omarchy install gaming geforce-now" and .filename_route == "omarchy install gaming geforce now" and (.routes | index("omarchy install gaming geforce now")))' "$commands_json_file" >/dev/null
+pass "GeForce NOW installer keeps hyphenated canonical route"
+jq -e '.commands[] | select(.binary == "omarchy-remove-gaming-geforce-now" and .route == "omarchy remove gaming geforce-now" and .filename_route == "omarchy remove gaming geforce now" and (.routes | index("omarchy remove gaming geforce now")))' "$commands_json_file" >/dev/null
+pass "GeForce NOW remover keeps hyphenated canonical route"
+jq -e '.commands[] | select(.binary == "omarchy-install-gaming-gpu-lib32" and .route == "omarchy install gaming gpu-lib32" and .filename_route == "omarchy install gaming gpu lib32" and (.routes | index("omarchy install gaming gpu lib32")))' "$commands_json_file" >/dev/null
+pass "GPU lib32 installer keeps hyphenated canonical route"
+assert_output_contains "hardware group help renders" "$output" "omarchy hw asus rog"
+output=$("$CLI" hw asus)
+assert_output_contains "partial hardware prefix renders matching commands" "$output" "omarchy hw asus rog"
+assert_output_contains "partial hardware prefix includes nested match" "$output" "omarchy hw asus zenbook ux5406aa"
+# beside a file that can't be a background.
+ALLOW_CLI
+
 declare -A CARRIED
 CARRIED["shell/plugins/bar/Bar.qml"]='bar keyboard navigation: a focus ring over the bar icons'
 CARRIED["shell/Ui/PanelKeyCatcher.qml"]='XF86Back handling: up one menu level, close at root'

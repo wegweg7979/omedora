@@ -671,6 +671,10 @@ source = "dnf"
 names = ["ollama"]
 reason = "Install > AI > Ollama picks ollama-rocm when rocminfo exists. Fedora's single ollama RPM already ships the ROCm backend (/usr/lib/ollama/libggml-hip.so)."
 
+[ollama-vulkan]
+source = "skip"
+reason = "4.6.2's Ollama row grew an Apple-Silicon branch (omarchy-hw-aarch64-apple picks ollama-vulkan). Omedora builds x86_64 only, so the branch cannot fire here, and Fedora ships no Vulkan-backed ollama build to map it to."
+
 [vim]
 source = "dnf"
 names = ["vim-enhanced"]

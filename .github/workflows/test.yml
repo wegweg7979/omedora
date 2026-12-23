@@ -190,7 +190,8 @@ jobs:
             -v "${GITHUB_WORKSPACE}:/repo" \
             -w /repo \
             archlinux:latest bash -c '
-              pacman -Syu --noconfirm --needed jq python git gum ripgrep fontconfig diffutils >/dev/null
+              pacman -Syu --noconfirm --needed jq python git gum ripgrep fontconfig diffutils imagemagick >/dev/null
+              install -d /usr/share/fonts/omarchy && install -m644 default/fonts/omarchy/omarchy.ttf /usr/share/fonts/omarchy/omarchy.ttf && fc-cache -f >/dev/null
               # Upstream CLI behavior must hold byte-for-byte on Arch even
               # with the omedora bins present on the tree.
               bash test/cli

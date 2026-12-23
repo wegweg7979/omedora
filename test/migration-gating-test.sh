@@ -83,6 +83,10 @@ REVIEWED_WAITS["1792504295.sh"]='waits only while the system mise tools list is 
 REVIEWED_WAITS["1795692660.sh"]='waits for omarchy-clock-resync.service and .timer in /usr/lib/systemd/user, which omedora-settings installs.'
 REVIEWED_WAITS["1796163594.sh"]='waits for $OMARCHY_PATH/config/cliamp/config.toml, shipped with config/ by omedora-settings; runs only when cliamp is installed.'
 REVIEWED_WAITS["1796437732.sh"]='Fedora only; waits for the empty omarchy-tools.toml, which omedora-settings ships with the same update.'
+REVIEWED_WAITS["1796372352.sh"]='waits for /etc/udev/rules.d/71-omarchy-accel-uaccess.rules, which omedora-settings now installs (4.6.2 port), so the grant applies on the next package update.'
+REVIEWED_WAITS["1797258304.sh"]='sources the MacBookPro12,1 brcmfmac hibernate drop-in: Qualcomm/Apple-only hardware match, writes a systemd drop-in, no Arch tooling.'
+REVIEWED_WAITS["1796852927.sh"]='waits for the updated omarchy-mt7925-bluetooth-shutdown.service template and /usr/bin/omarchy-hw-mt7925-bluetooth-shutdown, both shipped by the 4.6.2 packages.'
+REVIEWED_WAITS["1797249403.sh"]='superwhisper-bin is skip-mapped, so omarchy-pkg-present answers no and the migration exits 0 before any wait.'
 for f in "$MIGRATIONS_DIR"/*.sh; do
   base=$(basename "$f")
   grep -vE '^[[:space:]]*#' "$f" | grep -qE '(^|[^0-9])exit 75([^0-9]|$)' || continue

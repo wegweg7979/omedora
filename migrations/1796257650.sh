@@ -1,5 +1,9 @@
 echo "Enable s2idle deep sleep and USB power management on the HP OmniBook Ultra 14"
 
+# omedora: skipped on Fedora — the sleep tuning ships as the Arch hp-omnibook-ultra-14-support
+# package and is applied against linux-omarchy-dtb, neither of which exists here.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # See install/hardware/hp/fix-hp-omnibook-ultra-14-sleep.sh. Migrations run once
 # per user, so a later user finds the package installed and leaves the machine
 # as it is.

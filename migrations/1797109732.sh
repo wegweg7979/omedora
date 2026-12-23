@@ -1,5 +1,9 @@
 echo "Keep the hibernation swapfile for hibernating only"
 
+# omedora: skipped on Fedora — the resume hook lives in mkinitcpio and hibernation
+# setup belongs to Fedora's own tooling, not Omarchy's.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # Only machines with hibernation set up, and not already fully converted.
 [[ -f /etc/mkinitcpio.conf.d/omarchy_resume.conf ]] &&
   grep -q '^HOOKS+=(resume)$' /etc/mkinitcpio.conf.d/omarchy_resume.conf || exit 0

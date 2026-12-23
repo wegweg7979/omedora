@@ -1,5 +1,10 @@
 echo "Hard-protect the desktop session's memory and kill apps on pressure alone"
 
+# omedora: skipped on Fedora — these are Omarchy's oomd/user-slice drop-ins, which the
+# image deliberately does not ship (memory policy is Fedora's); the migration would
+# wait forever for a package that carries them.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # These drop-ins are not pacman backup files, so their content only lacks
 # MemoryMin until the omarchy-settings package that ships it lands; any value
 # counts, so a hand edit never holds the queue.

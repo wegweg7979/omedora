@@ -88,6 +88,9 @@ assert_equals "fingerprint: install, enroll, verify, then authselect and the loc
   "omarchy-pkg-add,sudo fprintd-enroll,fprintd-verify,sudo authselect enable-feature,omarchy-apply-lock," "$flow"
 
 # Sunshine has no Fedora package source: the command stops before any step.
+# Omedora prunes the Sunshine installer (and its remover) outright, so the
+# arm is asserted only where the command still ships.
+if [[ -x $ROOT/bin/omarchy-install-service-sunshine ]]; then
 rc=$(run fedora "$ROOT/bin/omarchy-install-service-sunshine")
 assert_equals "sunshine: Fedora exits 1" "1" "$rc"
 if [[ -s $MOCK_LOG ]] || ! grep -qF "not available through Omedora on Fedora" "$TMP/out"; then
@@ -99,6 +102,11 @@ run arch "$ROOT/bin/omarchy-install-service-sunshine" >/dev/null || true
 log_has 'omarchy-pkg-add sunshine' \
   && pass "sunshine: Arch path still installs the package" \
   || { cat "$MOCK_LOG" >&2; fail "sunshine: Arch path still installs the package"; }
+else
+pass "sunshine: Fedora exits 1 (skipped: installer pruned on Omedora)"
+pass "sunshine: Fedora explains and changes nothing (skipped: installer pruned on Omedora)"
+pass "sunshine: Arch path still installs the package (skipped: installer pruned on Omedora)"
+fi
 
 # --- Arch path preserved: Fedora arm is additive, Arch still calls pacman ----
 # (byte-identity proves byte-equality; here just confirm the Arch path is live.)

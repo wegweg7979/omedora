@@ -6,6 +6,11 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
 leaf="$ROOT/install/config/locale.sh"
 
+# This file tests the Arch body (repairing a tarball image's LANG=C). On a
+# fedora-ostree host the leaf returns before it by design, so the token is
+# pinned; the Fedora side is covered by the install/config fedora tests.
+export OMARCHY_DISTRO=arch
+
 [[ -f $leaf ]] || fail "the locale step ships"
 
 # Root always writes the real locale files: the overrides below are for
@@ -43,6 +48,7 @@ chmod +x "$stub_bin"/*
 run_leaf() {
   : >"$calls"
   GENERATED_LOCALES="${1:-C}" TEST_LOG="$calls" PATH="$stub_bin:$PATH" \
+    OMARCHY_DISTRO=arch \
     OMARCHY_LOCALE_CONF="$locale_conf" OMARCHY_LOCALE_GEN="$locale_gen" \
     bash -euo pipefail -c 'source "$1"' bash "$leaf" >/dev/null
 }

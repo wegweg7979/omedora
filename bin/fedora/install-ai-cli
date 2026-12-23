@@ -1,0 +1,35 @@
+#!/bin/bash
+#
+# Fedora arm of omarchy-install-ai-cli: install a coding agent with mise for
+# this user. Omarchy ships each agent as a package in its own repository, which
+# Fedora doesn't have. The agent's declaration comes from
+# install/packages/fedora-ai-cli.list and lands in the user's own mise config,
+# ~/.config/mise/conf.d/omedora-agent-<agent>.toml, so mise keeps it current and
+# deleting that file drops it. Nothing is declared for other users.
+#
+#   install-ai-cli <agent>
+
+set -euo pipefail
+
+agent=${1:-}
+list="${OMEDORA_AI_CLI_LIST:-$OMARCHY_PATH/install/packages/fedora-ai-cli.list}"
+
+declaration=$(awk -v agent="$agent" '!/^#/ && $1 == agent { sub(/^[^ ]+ /, ""); print; exit }' "$list")
+if [[ -z $agent || -z $declaration ]]; then
+  echo "install-ai-cli: no mise declaration for '$agent' in $list" >&2
+  exit 1
+fi
+tool=${declaration%% = *}
+tool=${tool//\"/}
+
+dropin="${XDG_CONFIG_HOME:-$HOME/.config}/mise/conf.d/omedora-agent-$agent.toml"
+mkdir -p "${dropin%/*}"
+printf '%s\n' \
+  "# Installed from the Omarchy menu (Install > AI > CLI). Delete this file to drop it." \
+  "[tools]" \
+  "$declaration" >"$dropin"
+
+# From $HOME, so a project's own mise config can't pin another version.
+cd "$HOME"
+mise install "$tool"
+mise reshim

@@ -1,5 +1,9 @@
 echo "Install the generation-correct Intel VAAPI driver"
 
+# omedora: skipped on Fedora — the image bakes libva-intel-media-driver and intel-vaapi-driver per GPU generation
+# (build_files/lean/packages/00-desktop.txt) and bootc cannot install at runtime
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # The Intel VA-API driver packages are only available on x86.
 omarchy-hw-x86 || exit 0
 

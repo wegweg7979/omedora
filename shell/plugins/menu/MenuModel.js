@@ -347,6 +347,19 @@ function searchableToken(value) {
   return String(value || "").replace(/[._-]+/g, " ")
 }
 
+// Both sides of a comparison get folded the same way, because a query and the
+// name it is looking for rarely agree about punctuation: "nodejs" and Node.js,
+// "cities skylines" and Cities: Skylines, a dictated "Spotify." and Spotify.
+// Ids and aliases were already folded by searchableToken; this extends the
+// same rule to labels, descriptions, and the query itself.
+function normalizeSearchText(value) {
+  return searchableToken(value)
+    .toLowerCase()
+    .replace(/[\/,;:!?]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
 function leafIdFor(id) {
   var parts = String(id || "").split(".")
   return parts.length > 0 ? parts[parts.length - 1] : id
@@ -360,12 +373,70 @@ function snapshotTitleParts(title) {
   return [match[1], match[2].slice(separator + 3) + " · " + match[2].slice(0, separator)]
 }
 
+// Words a spoken sentence puts around a name, and that no name contains.
+// Dictation arrives as "Open Spotify, please." rather than "spotify", and an
+// on-screen keyboard's suggestions do the same thing; what is left once these
+// go is the part that actually names something.
+var FILLER_WORDS = ["the", "a", "an", "please", "open", "launch", "start", "run", "go", "to"]
+
+// The query, as the terms to match with. Nothing here touches filterText: the
+// search field still shows the sentence that was said and dmenu still returns
+// it verbatim, so only the matching is forgiving.
+function searchTerms(query) {
+  var raw = String(query || "").trim()
+  if (!raw) return []
+
+  var folded = normalizeSearchText(raw).split(" ")
+  var all = []
+  var named = []
+  for (var i = 0; i < folded.length; i++) {
+    if (!folded[i]) continue
+    all.push(folded[i])
+    if (FILLER_WORDS.indexOf(folded[i]) < 0) named.push(folded[i])
+  }
+
+  // A query that is *only* filler or only punctuation — "open", "." — is
+  // someone typing, not someone dictating a name. Keep filtering by what they
+  // typed rather than emptying the query, which would list every row.
+  if (named.length > 0) return named
+  if (all.length > 0) return all
+  return raw.toLowerCase().split(/\s+/)
+}
+
+// The last chance a term gets: its letters in order inside one of the name's
+// words, so a misheard "gogle chrome" still reaches Google Chrome. Anchored to
+// a word start, because an unanchored subsequence finds "theme" in "Virtual
+// Machine Manager" and buries the real answer in noise; and only from three
+// characters up, since a shorter term is a subsequence of nearly everything.
+function subsequenceMatch(term, text) {
+  if (!term || term.length < 3) return false
+
+  for (var start = 0; start < text.length; start++) {
+    if (start > 0 && text.charAt(start - 1) !== " ") continue
+    if (text.charAt(start) !== term.charAt(0)) continue
+
+    var matched = 1
+    for (var i = start + 1; i < text.length && matched < term.length; i++) {
+      if (text.charAt(i) === term.charAt(matched)) matched += 1
+    }
+    if (matched === term.length) return true
+  }
+
+  return false
+}
+
 function nameSearchText(entry) {
   if (!entry) return ""
   var aliases = []
   var values = (Array.isArray(entry.aliases) ? entry.aliases : []).concat(Array.isArray(entry.searchTerms) ? entry.searchTerms : [])
   for (var i = 0; i < values.length; i++) aliases.push(searchableToken(values[i]))
-  return [entry.label, entry.snapshotTitle || "", searchableToken(leafIdFor(entry.id)), aliases.join(" ")].join(" ").toLowerCase()
+  // An app row's id is "apps." plus the whole desktop-file stem, and a stem is
+  // dotted for reverse-DNS names, so its leaf is a vendor-stripped fragment
+  // (org.gnome.Nautilus -> "Nautilus") or the literal word "desktop"
+  // (org.telegram.desktop). The stem is on the row as appId; menu ids keep
+  // taking their leaf, which is what makes style.theme searchable as "theme".
+  var idText = entry.appId || leafIdFor(entry.id)
+  return normalizeSearchText([entry.label, entry.snapshotTitle || "", idText, aliases.join(" ")].join(" "))
 }
 
 function termInSearchWords(term, text) {
@@ -386,7 +457,7 @@ function termPrefixesWord(term, text) {
 }
 
 function descriptionTextMatches(query, text) {
-  var terms = String(query || "").toLowerCase().trim().split(/\s+/)
+  var terms = searchTerms(query)
   for (var i = 0; i < terms.length; i++) {
     if (terms[i] && !termInSearchWords(terms[i], text)) return false
   }
@@ -398,13 +469,15 @@ function matchesQuery(entry, query, visible) {
   if (!visible) return false
 
   var nameText = nameSearchText(entry)
-  var descriptionText = String(entry.description || "").toLowerCase()
-  var terms = String(query || "").toLowerCase().trim().split(/\s+/)
+  var labelText = normalizeSearchText(entry.label)
+  var descriptionText = normalizeSearchText(entry.description)
+  var terms = searchTerms(query)
 
   for (var i = 0; i < terms.length; i++) {
     if (!terms[i]) continue
     if (nameText.indexOf(terms[i]) >= 0) continue
     if (termInSearchWords(terms[i], descriptionText)) continue
+    if (subsequenceMatch(terms[i], labelText)) continue
     return false
   }
 
@@ -412,10 +485,10 @@ function matchesQuery(entry, query, visible) {
 }
 
 function searchScore(items, entry, query) {
-  var needle = String(query || "").toLowerCase().trim()
-  var label = entry.label.toLowerCase()
+  var needle = searchTerms(query).join(" ")
+  var label = normalizeSearchText(entry.label)
   var nameText = nameSearchText(entry)
-  var descriptionText = String(entry.description || "").toLowerCase()
+  var descriptionText = normalizeSearchText(entry.description)
   var score = 80
 
   if (label === needle) score = entry.parent === "root" ? 2 : 0
@@ -430,6 +503,9 @@ function searchScore(items, entry, query) {
   else if (label.indexOf(needle) >= 0) score = 30
   else if (nameText.indexOf(needle) >= 0) score = 40
   else if (descriptionTextMatches(needle, descriptionText)) score = 60
+  // A subsequence is the weakest thing matchesQuery accepts, so it sorts below
+  // every literal hit rather than lifting a mishearing above an exact name.
+  else if (subsequenceMatch(needle, label)) score = 70
 
   // App rows sort after all menu items, so they lose the tiebreak below to an
   // equal match. Outrank those, but stay inside the tier so better ones win.
@@ -487,6 +563,7 @@ var GUARD_READERS = [
   "omarchy-default-editor",
   "omarchy-default-terminal",
   "omarchy-default-dictation",
+  "omarchy-distro",
   "omarchy-dns",
   "omarchy-dock background",
   "omarchy-dock position",
@@ -578,6 +655,39 @@ function guardHelpers() {
     + 'omarchy-cmd-missing() { local c; for c in "$@"; do command -v "$c" &>/dev/null || return 0; done; return 1; }\n'
 }
 
+// Omedora: Fedora has no pacman, so the snapshot above comes back empty and
+// every package guard would answer "not installed", hiding each Remove row and
+// never greying out an Install one. The real helpers resolve Arch names
+// through install/packages/fedora.toml (bin/fedora/pkg.py), so on Fedora the
+// set comes from there instead: one `pkg.py installed` for every name the
+// guards spell out, which is one rpm query and one flatpak listing however
+// many rows ask. A name built at run time was never asked about, so it goes
+// to the real helper rather than reading as absent. Arch never enters this.
+function fedoraPackageGuards(guards) {
+  var names = {}
+  var calls = String(guards).match(/omarchy-pkg-(?:present|missing)(?:[ \t]+[A-Za-z0-9@_][A-Za-z0-9@._+-]*)+/g) || []
+  for (var i = 0; i < calls.length; i++) {
+    var words = calls[i].split(/[ \t]+/)
+    for (var j = 1; j < words.length; j++) names[words[j]] = true
+  }
+  var list = Object.keys(names).join(" ")
+  var lookup = list
+    ? '  if __omarchy_pkg_bin=$(type -P omarchy-pkg-present)'
+      + ' && __omarchy_pkg_found=$("${__omarchy_pkg_bin%/*}/fedora/pkg.py" installed ' + list + ' 2>/dev/null); then\n'
+      + '    for __omarchy_pkg in ' + list + '; do __omarchy_pkg_asked[$__omarchy_pkg]=1; done\n'
+      + '    for __omarchy_pkg in $__omarchy_pkg_found; do __omarchy_pkgs[$__omarchy_pkg]=1; done\n'
+      + '  fi\n'
+    : ''
+
+  return 'if [[ ${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null)} == fedora ]]; then\n'
+    + '  __omarchy_pkgs=()\n'
+    + '  declare -A __omarchy_pkg_asked=()\n'
+    + lookup
+    + '  __omarchy_pkg_has() { [[ -n ${__omarchy_pkgs[$1]-} ]] && return 0; '
+    + '[[ -n ${__omarchy_pkg_asked[$1]-} ]] && return 1; command omarchy-pkg-present "$1" &>/dev/null; }\n'
+    + 'fi\n'
+}
+
 // Substitute the captured answer into the expression rather than shadowing
 // the reader with a function. `$(reader)` and the variable holding what it
 // printed are interchangeable -- both strip trailing newlines, both split the
@@ -608,7 +718,7 @@ function guardPrelude(guards) {
       + value + "=${" + value + "%\"${" + value + "##*[!$'\\n']}\"}\n"
   }
 
-  return start + guardHelpers() + collect
+  return start + guardHelpers() + fedoraPackageGuards(guards) + collect
 }
 
 function guardReaderSlot(index) {
@@ -796,6 +906,9 @@ if (typeof module !== "undefined") {
     isDisabled: isDisabled,
     labelFor: labelFor,
     searchableToken: searchableToken,
+    normalizeSearchText: normalizeSearchText,
+    searchTerms: searchTerms,
+    subsequenceMatch: subsequenceMatch,
     leafIdFor: leafIdFor,
     snapshotTitleParts: snapshotTitleParts,
     nameSearchText: nameSearchText,

@@ -1,0 +1,1152 @@
+# Package map: Arch package name -> Fedora install source.
+#
+# Absence from this file means the Arch name resolves identically on Fedora's
+# main repos. Add an entry only when:
+#   - The Fedora package name differs from the Arch name, OR
+#   - The package isn't in Fedora main repos (needs RPM Fusion, COPR, or
+#     Flathub), OR
+#   - The package should be deliberately skipped on Fedora (with a reason).
+#
+# An optional `satisfied_by = [...]` lists RPMs that already cover an entry
+# when installed (another provider, or one that Conflicts with `names`): the
+# entry then counts as installed and its names are never pulled in. Those
+# packages are the user's; omedora never installs, removes, or replaces them.
+#
+# Schema and tier rules are documented in omedora/packages.md.
+# Validate this file with `omarchy dev validate-fedora-packages`.
+
+# --- Renamed packages (different name, in Fedora main) -------------------
+
+[ttf-jetbrains-mono-nerd]
+source = "dnf"
+names = ["omedora-nerd-fonts"]
+reason = "Fedora's plain jetbrains-mono-fonts-all lacks the Nerd Font icon glyphs (waybar/terminal tofu). The omedora-nerd-fonts RPM (omedora/packaging/copr/) bundles the patched CascadiaCode + JetBrainsMono families and is served from Omedora's COPR. Covers ttf-cascadia-mono-nerd too."
+
+[ttf-cascadia-mono-nerd]
+source = "dnf"
+names = ["omedora-nerd-fonts"]
+reason = "Same omedora-nerd-fonts RPM as ttf-jetbrains-mono-nerd (it bundles both families)."
+
+[woff2-font-awesome]
+source = "dnf"
+names = ["fontawesome-fonts-all"]
+reason = "On Fedora 44 the FontAwesome metapackage is 'fontawesome-fonts-all' (pulls all variants). 'fontawesome-fonts' is unavailable."
+
+[noto-fonts]
+source = "dnf"
+names = ["google-noto-fonts-common", "google-noto-sans-fonts"]
+
+[noto-fonts-cjk]
+source = "dnf"
+names = ["google-noto-sans-cjk-fonts", "google-noto-serif-cjk-fonts"]
+
+[noto-fonts-emoji]
+source = "dnf"
+names = ["google-noto-emoji-fonts"]
+
+[nvim]
+source = "dnf"
+names = ["neovim"]
+[qt5-wayland]
+source = "dnf"
+names = ["qt5-qtwayland"]
+
+[qt6-imageformats]
+source = "dnf"
+names = ["qt6-qtimageformats"]
+reason = "Arch/Fedora name translation (Fedora prefixes the Qt module: qt6-qtimageformats). New Omarchy 4.0.2 base dependency; ships in Fedora main."
+
+[sof-firmware]
+source = "dnf"
+names = ["alsa-sof-firmware"]
+reason = "Arch/Fedora name translation (Fedora ships Intel Sound Open Firmware as alsa-sof-firmware). Pulled by migrations/1784401744.sh and install/hardware/intel/sof-firmware.sh on Intel audio; the unmapped name has no Fedora match and aborted `omedora update` (issue #10)."
+
+[vulkan-intel]
+source = "dnf"
+names = ["mesa-vulkan-drivers"]
+reason = "Arch splits Intel Vulkan (ANV) into vulkan-intel; Fedora ships ANV inside mesa-vulkan-drivers (default on Workstation)."
+
+[vulkan-radeon]
+source = "dnf"
+names = ["mesa-vulkan-drivers"]
+reason = "Arch splits AMD Vulkan (RADV) into vulkan-radeon; Fedora ships RADV inside mesa-vulkan-drivers (default on Workstation)."
+
+[vulkan-asahi]
+source = "skip"
+reason = "Apple Silicon Vulkan is Asahi-Remix territory (not Fedora main); no Fedora analogue to install. The migration's lspci gate never fires on supported hardware."
+
+[python-gobject]
+source = "dnf"
+names = ["python3-gobject"]
+
+[python-poetry-core]
+source = "dnf"
+names = ["python3-poetry-core"]
+
+[python-yaml]
+source = "dnf"
+names = ["python3-pyyaml"]
+reason = "Arch's python-yaml is Fedora's python3-pyyaml. Migration 1795799308 adds it only when the user's udiskie config names a LUKS keyfile and the system python cannot import yaml; the RPM is baked in the image, so on the immutable host the add is satisfied rather than aborting the queue."
+
+[fd]
+source = "dnf"
+names = ["fd-find"]
+
+[dust]
+source = "dnf"
+names = ["du-dust"]
+
+[mariadb-libs]
+source = "dnf"
+names = ["mariadb-connector-c"]
+
+[postgresql-libs]
+source = "dnf"
+names = ["libpq"]
+
+[docker]
+source = "dnf"
+names = ["moby-engine", "docker-cli"]
+satisfied_by = ["docker-ce", "docker-ee", "podman-docker"]
+reason = "Fedora ships moby-engine + docker-cli in main repos as the libre Docker stack. Docker CE from Docker's own repo is also an option but adds a third-party repo we don't need. moby-engine Conflicts with docker-ce/docker-ee and docker-cli Conflicts with podman-docker, so an existing Docker install satisfies this entry and is kept instead of aborting the dnf transaction (#6)."
+
+[docker-buildx]
+source = "dnf"
+names = ["docker-buildx"]
+satisfied_by = ["docker-buildx-plugin", "docker-ce-cli", "docker-ee-cli", "podman-docker"]
+reason = "Same name in Fedora main; the entry exists for satisfied_by. Fedora's docker-buildx Requires docker-cli (which Conflicts with docker-ce-cli, docker-ee-cli and podman-docker) and ships the same /usr/libexec/docker/cli-plugins/docker-buildx file as Docker CE's docker-buildx-plugin, so any existing Docker stack already covers it."
+
+[docker-compose]
+source = "dnf"
+names = ["docker-compose"]
+satisfied_by = ["docker-compose-plugin", "docker-ce-cli", "docker-ee-cli"]
+reason = "Same name in Fedora main; the entry exists for satisfied_by. Fedora's docker-compose Conflicts with Docker CE's docker-compose-plugin and Requires (docker-cli or podman-docker), and docker-cli Conflicts with docker-ce-cli/docker-ee-cli. It still installs beside podman-docker, which satisfies that Requires."
+
+[dotnet-runtime]
+source = "dnf"
+names = ["dotnet-runtime-10.0"]
+reason = "Arch's unversioned package tracks the current .NET runtime. Fedora 44 publishes parallel versioned runtimes; Quattro targets the current .NET 10 line."
+
+[libreoffice-fresh]
+source = "dnf"
+names = ["libreoffice"]
+reason = "Fedora ships LibreOffice (no -fresh/-still split); 'libreoffice' resolves to the current stable."
+
+[signal-desktop]
+source = "flathub"
+app_id = "org.signal.Signal"
+reason = "Not in Fedora main repos; Flathub is the upstream-blessed install path."
+
+# Case-sensitive rename: ImageMagick on Fedora vs imagemagick on Arch.
+[imagemagick]
+source = "dnf"
+names = ["ImageMagick"]
+
+[libvips]
+source = "dnf"
+names = ["vips-tools"]
+reason = "Arch's libvips package includes the command-line tools. Fedora splits them into vips-tools, which owns /usr/bin/vipsthumbnail used by omarchy-menu-images and the Quickshell image picker thumbnail cache."
+
+[qemu-user-static-binfmt]
+source = "dnf"
+names = ["qemu-user-static"]
+reason = "On Fedora it's qemu-user-static (the package includes the binfmt setup)."
+
+[tesseract-data-eng]
+source = "dnf"
+names = ["tesseract-langpack-eng"]
+
+# --- Flathub apps (currently unmapped) -----------------------------------
+
+[localsend]
+source = "flathub"
+app_id = "org.localsend.localsend_app"
+
+[pinta]
+source = "flathub"
+app_id = "com.github.PintaProject.Pinta"
+reason = "Retired from Fedora 45 (orphaned), so the RPM is gone there. Flathub on every release keeps one install path; an RPM already installed on Fedora 44 is left in place."
+
+# --- Omedora COPR packages and explicit skips ----------------------------
+
+[mise]
+source = "dnf"
+names = ["mise"]
+reason = "Not in Fedora repos or RPM Fusion. Upstream ships a prebuilt linux-x64 tarball; binary-repackaged by omedora/packaging/copr/mise.spec (binary + man page + fish activation snippet)."
+
+[mise-bin]
+source = "dnf"
+names = ["mise"]
+reason = "Omarchy 4.0.2 renamed the base package to Arch's PGO+BOLT-optimized mise-bin (built from mise's own release artifacts in the omarchy repo). Omedora keeps serving its binary-repackaged mise RPM (omedora/packaging/copr/mise.spec) under the same name; the Fedora-gated migration skips Arch's package-replacement transaction."
+
+[claude-code]
+source = "skip"
+reason = "Anthropic's CLI is a proprietary self-contained Bun binary (downloads.claude.ai), not an npm/distro package. Users install via Anthropic's official installer; enterprises via their own deployment. An omedora RPM exists (omedora/packaging/copr/claude-code.spec, mirrors omarchy) but is deliberately parked — excluded from build-repo.sh — pending a redistribution-licensing decision before any public COPR."
+
+[grok-bot]
+source = "skip"
+reason = "Quattro exposes Grok Bot as an optional menu install, but no grok-bot RPM is available from Fedora, RPM Fusion, or Omedora's enabled repository. Skip instead of letting the menu launch a guaranteed failing dnf transaction; revisit when a redistributable package source exists."
+
+[openclaw]
+source = "dnf"
+names = ["openclaw"]
+reason = "Not in Fedora main or RPM Fusion; Flathub has no OpenClaw. Since Omarchy 4.0.6 the Arch openclaw package is the seed, not the runtime: /usr/share/openclaw holds the npm release tarball, upstream's install-cli.sh and the Control UI icon, and omarchy-install-openclaw-cli sets up the self-updating copy under ~/.openclaw from them. omedora/packaging/copr/openclaw.spec reproduces that layout file for file (noarch; nothing vendored, since npm dependencies resolve on the user's machine when the seed is set up, as on Arch), so the upstream scripts run unchanged. On-demand only (Install > AI > OpenClaw, or choosing OpenClaw as the default agent)."
+
+[omarchy-nvim]
+source = "skip"
+reason = "Not packaged as an RPM on Fedora: the omarchy-nvim build bakes its plugin cache via a headless `:Lazy! sync` that fetches ~50 plugins from GitHub, which fails in COPR's offline mock build. Nothing Requires it (it's just user-level Neovim config + a setup script). Instead install/packaging/nvim.sh bootstraps the same commit-pinned config (omacom-io/omarchy-pkgs) directly on the user's networked machine and runs Lazy sync there. The retired spec/sources remain in omedora/packaging/copr/ (dropped from build-repo.sh) for reference."
+[starship]
+source = "dnf"
+names = ["starship"]
+reason = "Not in Fedora repos or RPM Fusion. Upstream ships a prebuilt x86_64 binary; binary-repackaged by omedora/packaging/copr/starship.spec."
+
+[lazygit]
+source = "dnf"
+names = ["lazygit"]
+reason = "Not in Fedora main or RPM Fusion; atim/lazygit COPR not on the allowlist. Binary-repackaged from upstream's prebuilt release tarball (omedora/packaging/copr/lazygit.spec); resolves to the omedora-repo RPM."
+
+[lazydocker]
+source = "dnf"
+names = ["lazydocker"]
+reason = "Not in Fedora main or RPM Fusion; atim/lazydocker COPR not on the allowlist. Binary-repackaged from upstream's prebuilt release tarball (omedora/packaging/copr/lazydocker.spec)."
+[satty]
+source = "dnf"
+names = ["satty"]
+reason = "Wayland screenshot annotation (Rust/GTK4). Not in Fedora repos/RPM Fusion, and — despite being a GUI — NOT on Flathub (verified against Flathub appstream+search). Built from source by omedora/packaging/copr/satty.spec."
+[tensaku]
+source = "dnf"
+names = ["tensaku"]
+reason = "The quattro line's screenshot/clipboard annotation editor (dev.tensaku.Tensaku; a Satty fork, Rust/GTK4). Not in Fedora repos/RPM Fusion; built from source by omedora/packaging/copr/tensaku.spec (hermetic vendored cargo build, like satty). Ships /usr/bin/tensaku plus the /usr/bin/tensaku-edit wrapper omarchy-capture-screenshot/-clipboard-open/imv invoke, so omedora adopts it natively. omedora still keeps satty (independent tool) and the tensaku-edit -> satty shim (install/user/tensaku-edit-shim-fedora.sh), which self-deactivates once this package provides the real /usr/bin/tensaku-edit."
+[omacut]
+source = "dnf"
+names = ["omacut"]
+reason = "Dead-simple video length trimmer (Qt6/QML + ffmpeg; github.com/omacom-io/omacut, MIT), a quattro-line omarchy-family app. Not in Fedora repos/RPM Fusion; built from source by omedora/packaging/copr/omacut.spec (plain qmake6 build, no vendoring). Ships /usr/bin/omacut; requires ffmpeg/ffprobe (by path, so ffmpeg-free satisfies it) + xdg-desktop-portal for its file picker."
+[omawrite]
+source = "dnf"
+names = ["omawrite"]
+reason = "Dead-simple Markdown writing app bound to SUPER+SHIFT+W (Qt6/QML; github.com/omacom-io/omawrite, MIT), a quattro-line omarchy-family app. Not in Fedora repos/RPM Fusion; built from source by omedora/packaging/copr/omawrite.spec (plain qmake6 build, no vendoring). Ships /usr/bin/omawrite. Upstream's Arch package pulls the proprietary ttf-ia-writer font, which omedora skip-maps ([ttf-ia-writer]); this RPM deliberately does NOT require it (Qt substitutes a fallback monospace by family name), so the app installs and runs without it — wiring the font is a separate deferred item."
+
+[omacalc]
+source = "dnf"
+names = ["omacalc"]
+reason = "Quattro's Qt Quick calculator (omacom-io/omacalc), invoked directly by the calculator keybindings. Not in Fedora main/RPM Fusion; built from source by omedora/packaging/copr/omacalc.spec and served from the omedora repo."
+
+[ttfx]
+source = "dnf"
+names = ["ttfx"]
+reason = "Native Rust terminal-effects engine used directly by Quattro's screensaver and first-boot provisioner. Not in Fedora main/RPM Fusion; built from source by omedora/packaging/copr/ttfx.spec and served from the omedora repo. Replaces the older python3-terminaltexteffects runtime."
+
+[herdr]
+source = "dnf"
+names = ["herdr"]
+reason = "Terminal workspace manager built from the upstream herdrdev/herdr release Omarchy ships. Not in Fedora main/RPM Fusion; built from source by omedora/packaging/copr/herdr.spec and served from the omedora repo alongside tmux."
+
+[hyprland-preview-share-picker]
+source = "dnf"
+names = ["hyprland-preview-share-picker"]
+reason = "Rust (edition 2024) GTK4 xdph share picker. Not in Fedora main/RPM Fusion. Built from source by omedora/packaging/copr/hyprland-preview-share-picker.spec (hyprland-protocols submodule fetched at a pinned commit). Runtime dep xdg-desktop-portal-hyprland is vendored in the omedora COPR (xdg-desktop-portal-hyprland.spec)."
+
+[ghostty]
+source = "copr"
+copr = "scottames/ghostty"
+names = ["ghostty"]
+reason = "Zig GPU terminal, offered via Menu > Install > Terminal > Ghostty (on-demand; NOT a base package — foot is the base terminal). Not in Fedora main/RPM Fusion. An in-house vendored build is impractical right now: ghostty pins zig 0.15.x while Fedora 44 ships zig 0.16, so we'd have to also vendor a pinned zig plus ghostty's ~25 source archives and re-pin every release. scottames/ghostty is the ghostty-docs-endorsed, actively-maintained canonical Fedora COPR — a deliberate allowlist exception (packages.md §3). The COPR is enabled lazily by pkg.py only when the user actually installs ghostty from the menu (never at base install), so no third-party repo is added to a machine unless the user opts in. TODO: revisit vendoring once ghostty builds against Fedora's zig (or omedora ships a pinned zig)."
+
+[ttf-ia-writer]
+source = "skip"
+reason = "Proprietary iA Writer font is not redistributable through Fedora or Omedora's COPR. Users must install it from its licensed upstream source."
+
+[python-terminaltexteffects]
+source = "dnf"
+names = ["python3-terminaltexteffects"]
+reason = "The `tte` terminal-effects CLI; not in Fedora main repos. Packaged from source as an RPM in omedora/packaging/copr/ (pure Python, no runtime deps; ships /usr/bin/tte) and served from Omedora's COPR."
+
+[tzupdate]
+source = "skip"
+reason = "TODO: pip install. Fedora has timedatectl set-timezone for the same purpose."
+
+[usage]
+source = "dnf"
+names = ["usage"]
+reason = "Not in Fedora repos or RPM Fusion. jdx/usage (mise companion) ships a prebuilt x86_64 binary; binary-repackaged by omedora/packaging/copr/usage.spec (binary + man page)."
+
+# --- 37signals / Basecamp internal tools (skip on Fedora) ----------------
+
+[aether]
+source = "skip"
+reason = "37signals internal tool; not on Fedora (and likely Arch-AUR-only upstream). Out of omedora's portable scope."
+
+[tobi-try]
+source = "skip"
+reason = "37signals internal tool; not on Fedora. Out of omedora's portable scope."
+
+[cliamp]
+source = "dnf"
+names = ["cliamp"]
+reason = "Omarchy 4.6's terminal music player (github.com/bjarneo/cliamp, Go): the dock pins it and SUPER+SHIFT+ALT+M opens it. Not in Fedora; built from source by omedora/packaging/copr/cliamp.spec (vendored Go modules)."
+
+# --- Arch-specific tools without a Fedora analog -------------------------
+
+[1password-cli]
+source = "skip"
+reason = "Proprietary; would require adding 1Password's RPM repo. Skip until we decide to take on that third-party repo dependency."
+
+[asdcontrol]
+source = "skip"
+reason = "Apple Studio Display brightness control; AUR-only. Hardware-specific; out of omedora's scope on Fedora."
+
+[qmk-hid]
+source = "skip"
+reason = "QMK firmware tool (Framework 16 conditional). Not in Fedora main repos. Users with Framework 16 keyboards can install via cargo / from upstream releases separately."
+
+[dell-xps-touchpad-haptics]
+source = "skip"
+reason = "Dell XPS-specific touchpad haptics package (AUR-only on Arch). Hardware-specific; out of omedora's portable scope on Fedora."
+
+[asusctl]
+source = "skip"
+reason = "ASUS ROG laptop control daemon. Available on rogdrv/asusctl COPR; not yet in our allowlist. Skip until we vet that COPR."
+
+[expac]
+source = "skip"
+reason = "Pacman database query tool; nonsensical on Fedora (dnf-query is the analog and packagers don't typically need it)."
+
+[gnome-themes-extra]
+source = "dnf"
+names = ["adw-gtk3-theme"]
+reason = "Arch's gnome-themes-extra is the Adwaita GTK3 sheets (plus GNOME icon themes); Fedora has no such package, and adw-gtk3-theme is the modern equivalent the ecosystem uses — the libadwaita look ported to GTK 3, one sheet per mode. Baking it lets omarchy-theme-set-gnome name a theme whose dark variant actually resolves, instead of being left on plain Adwaita (Fedora main + updates carry 6.5-1.fc45). It ships gtk-3.0 AND gtk-4.0 sheets, so the same name serves both toolkits; a theme without a gtk-4.0 sheet falls back to Adwaita and follows color-scheme."
+
+[inetutils]
+source = "skip"
+reason = "Provides telnet/ftp/whois on Arch; Fedora splits into separate packages (telnet, ftp, whois) that users install à la carte. Skip — no single mapping."
+
+[yay]
+source = "skip"
+reason = "AUR helper; AUR doesn't exist on Fedora. omedora-pkg-aur-add on Fedora handles tier fallback via the package map."
+
+# --- Hyprland ecosystem (vendored omedora RPMs, served from the omedora repo) -
+# The whole hyprwm stack is now packaged under omedora/packaging/copr/ and
+# resolved via source = "dnf" from the omedora repo (the walker/elephant model).
+# The whole stack is built from omedora's own COPR — no third-party COPR (task
+# #66). The foundational libs (hyprutils/hyprlang/hyprcursor/hyprgraphics/aquamarine/
+# hyprwire/hyprtoolkit/hyprwayland-scanner/hyprland-protocols/glaze) come in
+# transitively as dependencies, so only the user-facing names are mapped here.
+
+[hyprland]
+source = "dnf"
+names = ["hyprland-no-session"]
+reason = "Hyprland not in Fedora 44 main repos; vendored as omedora/packaging/copr/hyprland.spec (0.56.2). On the Omarchy-4 line we install the hyprland-no-session subpackage (compositor + libs, NO wayland-sessions entries): omedora-settings ships the only session entry (omedora.desktop), so plain 'Hyprland' entries never appear in GDM. Replaces the retired hyprland-omedora shim, which omedora-settings Obsoletes. (Arch still installs the real hyprland.)"
+
+[hyprland-no-session]
+source = "dnf"
+names = ["hyprland-no-session"]
+reason = "The Hyprland compositor binaries without any wayland-sessions/*.desktop entry (omedora/packaging/copr/hyprland.spec subpackage). The [hyprland] map entry resolves directly to this target; omedora-settings supplies the Omedora login session. Served from the omedora repo."
+[hyprland-guiutils]
+source = "dnf"
+names = ["hyprland-guiutils"]
+reason = "The hyprtoolkit-based GUI helpers (successor to hyprland-qtutils); vendored as omedora/packaging/copr/hyprland-guiutils.spec (0.2.2) and served from the omedora repo."
+
+[hyprpicker]
+source = "dnf"
+names = ["hyprpicker"]
+reason = "Vendored as omedora/packaging/copr/hyprpicker.spec (0.4.7); built from omedora's own COPR and served from the omedora repo."
+
+[hyprsunset]
+source = "dnf"
+names = ["hyprsunset"]
+reason = "Vendored as omedora/packaging/copr/hyprsunset.spec (0.4.0); built from omedora's own COPR and served from the omedora repo."
+
+[xdg-desktop-portal-hyprland]
+source = "dnf"
+names = ["xdg-desktop-portal-hyprland"]
+reason = "Vendored as omedora/packaging/copr/xdg-desktop-portal-hyprland.spec (1.4.1); built from omedora's own COPR and served from the omedora repo."
+
+[uwsm]
+source = "dnf"
+names = ["uwsm"]
+reason = "Universal Wayland Session Manager — omedora's session launches through `uwsm start`. Not in Fedora main/RPM Fusion. Vendored as omedora/packaging/copr/uwsm.spec (0.26.5, noarch, adapted from solopasha/hyprlandRPM); built from omedora's own COPR and served from the omedora repo. Without an entry it falls through to plain dnf and aborts the base install (No match for argument: uwsm)."
+
+[gpu-screen-recorder]
+source = "dnf"
+names = ["gpu-screen-recorder"]
+reason = "GPU-accelerated screen recorder (NVENC/VAAPI/Vulkan) that omarchy's screenrecord flow (bin/omarchy-capture-screenrecording) and the Quickshell bar indicator are hardcoded to (`gpu-screen-recorder` binary / `pgrep -f '^gpu-screen-recorder'`); skip-mapping it made recording a silent no-op. Not in Fedora main or RPM Fusion. Built FROM SOURCE (Meson) as omedora/packaging/copr/gpu-screen-recorder.spec (5.14.1, GPL-3.0-only, git.dec05eba.com) and served from the omedora repo. Builds against Fedora main's ffmpeg-free-devel (VAAPI/NVENC/Vulkan encode, not libx264) — NO RPM Fusion needed at build or runtime; all deps resolve from Fedora main. Ships /usr/bin/gpu-screen-recorder + the gsr-kms-server KMS helper (granted CAP_SYS_ADMIN via %post setcap)."
+
+# --- quickshell (vendored omedora RPM, served from the omedora repo) ----------
+
+[quickshell]
+source = "dnf"
+names = ["quickshell"]
+reason = "QtQuick desktop-shell toolkit used by the Omarchy 4 desktop. Fedora 44's stalled Feb-2026 snapshot predates the synchronous `quickshell kill` behavior required by Quattro's shell restart path. Vendored at the upstream 0.3.2 release (which contains that fix, and is what Omarchy ships) and served from the Omedora repo."
+
+[quickshell-git]
+source = "dnf"
+names = ["quickshell"]
+reason = "Arch rolling-package name for Quickshell. Omedora maps it to the vendored 0.3.2 RPM; the Fedora-gated migration skips Arch's package-replacement transaction."
+
+# --- Flathub (proprietary or unpackaged GUI apps) ------------------------
+
+[obsidian]
+source = "flathub"
+app_id = "md.obsidian.Obsidian"
+
+[spotify]
+source = "flathub"
+app_id = "com.spotify.Client"
+reason = "Proprietary; Flathub is the canonical install path on Fedora."
+
+[typora]
+source = "flathub"
+app_id = "io.typora.Typora"
+reason = "Proprietary; Flathub is the canonical install path on Fedora."
+
+[1password-beta]
+source = "skip"
+reason = "Proprietary. Adding 1Password's own RPM repo is the right answer; skip until we take on that third-party repo dependency."
+
+# --- Explicitly skipped (out of omedora scope on Fedora) -----------------
+
+[ufw]
+source = "skip"
+reason = "Fedora ships firewalld; omedora does not replace the firewall."
+
+[ufw-docker]
+source = "skip"
+reason = "Companion to ufw; not needed under firewalld."
+
+[limine]
+source = "skip"
+reason = "Bootloader; omedora does not own the boot stack on Fedora."
+
+[limine-mkinitcpio-hook]
+source = "skip"
+reason = "Limine + mkinitcpio integration; out of scope on Fedora (uses dracut + GRUB)."
+
+[limine-snapper-sync]
+source = "skip"
+reason = "Limine + Snapper snapshot integration; bootloader territory, out of scope."
+
+[snapper]
+source = "skip"
+reason = "Snapshot integration relies on Limine on Arch; out of scope on Fedora."
+
+[plymouth]
+source = "skip"
+reason = "Fedora ships its own Plymouth; omedora does not replace it."
+
+[power-profiles-daemon]
+source = "skip"
+reason = "Fedora Workstation ships tuned-ppd as its ppd-service provider; the two mutually Conflict (both Provide ppd-service), so installing power-profiles-daemon aborts the dnf transaction. Keep Fedora's default. Omarchy's only hard dependency is the powerprofilesctl CLI (shipped by p-p-d, NOT by tuned-ppd), so omedora installs a Fedora-gated shim (install/user/powerprofilesctl-shim-fedora.sh) that drives the same PowerProfiles D-Bus API tuned-ppd implements."
+
+[mkinitcpio]
+source = "skip"
+reason = "Arch initramfs tool; Fedora uses dracut. Out of scope."
+
+[archlinux-keyring]
+source = "skip"
+reason = "Arch package signing keyring; not applicable on Fedora."
+
+[base]
+source = "skip"
+reason = "Arch base metapackage; not applicable on Fedora."
+
+[base-devel]
+source = "skip"
+reason = "Arch build group; Fedora uses 'dnf group install development-tools' which the user can opt into separately."
+
+[linux-firmware-marvell]
+source = "skip"
+reason = "Surface-specific Marvell firmware; users on Surface devices install via Fedora's own channels."
+
+[linux-firmware-cirrus-dx13260]
+source = "skip"
+reason = "Arch-only Dell XPS 13 (DX13260) speaker-amp firmware split package; Fedora ships Cirrus firmware inside linux-firmware. Skip so the hardware script and migrations/1791265613.sh do not abort on an unmapped dnf transaction; DX13260 users on Fedora rely on linux-firmware coverage."
+
+[intel-ipu7-camera]
+source = "skip"
+reason = "Intel IPU7 camera kernel module; users opt into akmod-ipu7 separately. Out of omedora scope."
+
+[intel-lpmd]
+source = "skip"
+reason = "Intel Low Power Mode Daemon; not packaged on Fedora; users with Intel hardware can build separately."
+
+[kernel-modules-hook]
+source = "skip"
+reason = "Pacman hook for kernel module cleanup; Fedora's dnf has equivalent behavior built-in."
+
+[sunshine]
+source = "skip"
+reason = "omarchy install service sunshine (CLI only). Not in Fedora or RPM Fusion. LizardByte's own lizardbyte/stable COPR packages it (as `Sunshine`), but a third-party COPR needs allowlist approval (packages.md §7). The Flathub build (dev.lizardbyte.app.Sunshine) does not fit the command: it has no KMS capture (Wayland capture goes through the portal), no host `sunshine` binary or `sunshine` user unit for the command's systemctl enable and Hyprland autostart, no /usr/share/sunshine icon, and needs its privileged additional-install.sh for the input udev rules. bin/omarchy-install-service-sunshine exits with a message on Fedora before changing anything."
+
+# --- Omarchy 4 additions (new in install/omarchy-base.packages on the 4.x line)
+
+[networkmanager]
+source = "dnf"
+names = ["NetworkManager"]
+reason = "Case difference only — Fedora capitalizes the package name. Already installed on every Fedora Workstation/Server; listed so the base transaction resolves."
+
+[bluez-utils]
+source = "dnf"
+names = ["bluez"]
+reason = "Arch splits bluetoothctl into bluez-utils; Fedora ships it inside the main bluez package (bluez-tools resolves same-name separately)."
+
+[lua51]
+source = "dnf"
+names = ["compat-lua"]
+reason = "Arch's lua51 maps to Fedora's compat-lua (5.1.5). Note the omedora hyprland RPM bundles its own Lua for the config runtime, so this is only for parity with whatever else expects a system Lua 5.1."
+
+[ttf-jetbrains-mono-nerd-basic]
+source = "dnf"
+names = ["omedora-nerd-fonts"]
+reason = "Omarchy 4's renamed basic Nerd Font package; the omedora-nerd-fonts RPM bundles the patched JetBrainsMono (and CascadiaCode) families, same as the pre-4 ttf-jetbrains-mono-nerd mapping."
+
+[pacman-contrib]
+source = "skip"
+reason = "Provides checkupdates, a pacman tool. The Fedora update-available sibling uses dnf check-upgrade for the same job; nothing to install."
+
+[sddm]
+source = "skip"
+reason = "Omedora stays on GDM on Fedora — the packaged wayland-session entry makes GDM list the Omedora session, and install/login is Arch-gated. Installing a second display manager would add risk for no benefit."
+
+[moonlight-qt]
+source = "flathub"
+app_id = "com.moonlight_stream.Moonlight"
+reason = "Not in Fedora main or RPM Fusion (verified against both, 2026-06-11); Flathub is the maintained distribution channel."
+
+[voxtype-bin]
+source = "dnf"
+names = ["voxtype"]
+reason = "voxtype-bin (the Arch package) maps to the single 'voxtype' RPM we build from source in the omedora COPR (omedora/packaging/copr/voxtype.spec: AndrewGaspar/voxtype fork feat/muse-stack-v1.0.1, CPU-only tiered whisper avx2/avx512/vulkan + OSD helpers). On-demand only (not in any base package set); upstream's omarchy-install-dictation-voxtype installs it unpatched through this entry (`omarchy-pkg-add wtype voxtype-bin`; base only — no GPU add-on subpackages; the Vulkan tier accelerates inference on any GPU vendor). dnf-updatable. wtype resolves natively. Bump = Version: / fork_commit + .sources sha in the spec."
+
+[yaru-icon-theme]
+source = "dnf"
+names = ["yaru-theme"]
+reason = "Fedora packages the Yaru icon set inside the yaru-theme package (no standalone yaru-icon-theme). Verify at L3 smoke."
+
+# --- Omarchy 4.5 additions --------------------------------------------------
+
+[vi]
+source = "dnf"
+names = ["vim-minimal"]
+reason = "Fedora's vi is vim-minimal, which Provides vi. pkg.py verifies installs with rpm -q <name>, so the Provides alone isn't enough; name the real package."
+
+[ffmpeg]
+source = "dnf"
+names = ["ffmpeg"]
+satisfied_by = ["ffmpeg-free"]
+reason = "RPM Fusion's full ffmpeg CLI. Omedora enables RPM Fusion, and with it dnf resolves the omedora payload's libavcodec dependency to RPM Fusion's ffmpeg-libs (newer than Fedora's *-free libs), which conflicts with ffmpeg-free, so the matching CLI is RPM Fusion's. The full libraries also decode the H.264 theme intros owe plays. A user already on Fedora's ffmpeg-free stack keeps it (it counts as installed)."
+
+[qt6-base]
+source = "dnf"
+names = ["qt6-qtbase-devel"]
+reason = "Migration 1790702362 adds Qt for building Omarchy-style apps (qmake6 and headers). Arch's qt6-base carries those; on Fedora they are in -devel."
+
+[qt6-declarative]
+source = "dnf"
+names = ["qt6-qtdeclarative-devel"]
+reason = "See qt6-base: development files for building Qt Quick apps."
+
+[qt6-multimedia]
+source = "dnf"
+names = ["qt6-qtmultimedia"]
+reason = "Arch's qt6-multimedia is the runtime library; Fedora keeps it as qt6-qtmultimedia. The -devel headers (qt6-qtmultimedia-devel) are removed from the image at build time because the image ships no toolchain, so mapping to them would make migration 1790702362's add exit 1 and abort the rest of the queue."
+
+[qt6-svg]
+source = "dnf"
+names = ["qt6-qtsvg-devel"]
+reason = "See qt6-base."
+
+[qt6-wayland]
+source = "dnf"
+names = ["qt6-qtwayland-devel"]
+reason = "See qt6-base."
+
+[pipewire-libcamera]
+source = "dnf"
+names = ["pipewire-plugin-libcamera"]
+reason = "Fedora's name for PipeWire's libcamera backend (Qualcomm and ThinkPad T14s camera scripts)."
+
+[omarchy-power-profiles-daemon]
+source = "skip"
+reason = "Omarchy's power-profiles-daemon fork (ARM cppc profiles). Omedora keeps Fedora's tuned-ppd plus the powerprofilesctl shim (see power-profiles-daemon). The entry must exist: a skip counts as installed, which keeps migration 1791554699's pacman swap from ever being reached."
+
+[slack-desktop]
+source = "flathub"
+app_id = "com.slack.Slack"
+reason = "4.5's Install > Service > Slack. Slack ships no Fedora repo package we can pull; Flathub's com.slack.Slack is the maintained Linux build. omarchy-install-and-launch launches it by its Flatpak app id on Fedora."
+
+[superwhisper-bin]
+source = "skip"
+reason = "Proprietary vendor tarball (tux.superwhisper.com), not redistributable through a COPR (same reasoning as claude-code). It is 4.5's default dictation backend; on Fedora dictation stays unbound until a backend is installed (Setup > Defaults > Dictation > Voxtype uses the COPR voxtype RPM)."
+
+[omasnap]
+source = "dnf"
+names = ["omasnap"]
+reason = "4.5's screenshot + annotation overlay (Qt6/C++, github.com/omacom/omasnap, MIT). omarchy-capture-screenshot execs it. Not in Fedora; built from source by omedora/packaging/copr/omasnap.spec (CMake, no vendoring). Needs a COPR build before the 4.5 release."
+
+[owe]
+source = "dnf"
+names = ["owe"]
+reason = "Omarchy's video wallpaper engine (C/meson, github.com/omacom/owe): theme intro and video backgrounds, owed.service, and the theme-set sync hook. Not in Fedora; built from source by omedora/packaging/copr/owe.spec. Needs a COPR build before the 4.5 release."
+
+[owe-lockfeed]
+source = "skip"
+reason = "owe's lock-screen QML feed plugin. 4.5's lock screen uses a still poster, not the feed, and owe.spec doesn't build the plugin yet. Only migration 1789764927 asks for it."
+
+[omarchy-hyprland-titlebars]
+source = "dnf"
+names = ["omarchy-hyprland-titlebars"]
+reason = "Hyprland plugin (hyprbars fork) for 4.5's floating-workspace mode. Vendored as omedora/packaging/copr/omarchy-hyprland-titlebars.spec at the upstream path workspace-modes.lua loads. A plugin loads only into the exact Hyprland build it was compiled against, so the spec requires the exact hyprland-no-session version-release and is rebuilt with every hyprland.spec release (test/hypxr-spec-test.sh checks the pin). The XR session's build is omarchy-hyprland-titlebars-hypxr, pulled in by hypxrland-omedora."
+
+[hype]
+source = "dnf"
+names = ["hype"]
+reason = "Markdown slides app (Qt6, github.com/omacom/hype), a removable preinstall. Not in Fedora; built from source by omedora/packaging/copr/hype.spec (qmake6, like omacut). Requires ffmpeg/ffprobe by path and source-highlight."
+
+[monologue]
+source = "dnf"
+names = ["monologue"]
+reason = "Webcam recorder (Qt6, github.com/omacom/monologue), a removable preinstall. Not in Fedora; built from source by omedora/packaging/copr/monologue.spec (qmake6, like omacut). Requires ffmpeg/ffprobe by path."
+
+[signed]
+source = "dnf"
+names = ["signed"]
+reason = "PDF signing/filling app (Qt6 + poppler-qt6 + qpdf, github.com/omacom/signed), a removable preinstall. Not in Fedora; built from source by omedora/packaging/copr/signed.spec (qmake6, like omacut)."
+
+[gliff]
+source = "skip"
+reason = "Hyprland remote desktop over SSH (Rust, github.com/omacom/gliff). Not packaged: its Cargo tree builds Cisco OpenH264 from source (openh264-sys2), a patent-encumbered codec that neither Fedora nor COPR may ship. The remote-session indicator just finds no gliff-server."
+
+[disktree-bin]
+source = "dnf"
+names = ["disktree"]
+reason = "Disk-usage treemap GUI (tobi/disktree, MIT), 4.5's dua-cli replacement. Not in Fedora; omedora/packaging/copr/disktree.spec repackages the upstream x86_64 release binary, as Arch's disktree-bin does (like lazygit.spec)."
+
+[asus-proart-p14-speaker-firmware]
+source = "skip"
+reason = "Arm (NVIDIA N1x) laptop firmware; Omedora doesn't own firmware or aarch64 platform packages."
+
+[dell-xps13-sidecar-amps]
+source = "skip"
+reason = "Dell XPS 13 speaker amplifier setup that rebuilds the boot image; boot/initramfs are Fedora's. Its migration (1787666837) is Fedora-gated."
+
+# --- Omarchy 4.5-rc3 additions ----------------------------------------------
+
+[xorg-xsetroot]
+source = "dnf"
+names = ["xsetroot"]
+reason = "4.5-rc3 resets the X11 root cursor with xsetroot when the desktop is revealed (default/hypr/startup-cursor.lua), so XWayland apps don't keep a transparent cursor. Fedora split xorg-x11-server-utils into per-tool packages; this one is xsetroot. Migration 1793512402 adds it to existing installs through this entry."
+
+# --- Menu installers (Install / Setup > Defaults rows; test/menu-pkg-audit-test.sh)
+# Every package a menu row checks or installs is mapped here, listed in the
+# audit's reviewed same-name allowlist, or reached only from a row with a
+# Fedora `when` gate. Availability checked against Fedora 44 + RPM Fusion
+# (`dnf repoquery`) and flathub.org on 2026-10-27.
+
+[bitwarden]
+source = "flathub"
+app_id = "com.bitwarden.desktop"
+reason = "Install > Service > Bitwarden. Not in Fedora or RPM Fusion; Flathub's com.bitwarden.desktop is published and verified by Bitwarden Inc. omarchy-install-and-launch launches it by its app id on Fedora."
+
+[bitwarden-cli]
+source = "skip"
+reason = "Bitwarden's CLI ships through npm/snap only; no Fedora, RPM Fusion or Flathub package (the Flathub desktop app carries no CLI). Install > Service > Bitwarden still installs the desktop app; it only reports this skip."
+
+[minecraft-launcher]
+source = "flathub"
+app_id = "com.mojang.Minecraft"
+reason = "Install > Gaming > Minecraft. Mojang ships no Fedora package; Flathub's com.mojang.Minecraft is the long-maintained wrapper of the official launcher. omarchy-install-and-launch launches it by its app id; Remove uninstalls the Flatpak."
+
+[heroic-games-launcher-bin]
+source = "flathub"
+app_id = "com.heroicgameslauncher.hgl"
+reason = "Install > Gaming > Heroic. Not in Fedora or RPM Fusion; Flathub's com.heroicgameslauncher.hgl is verified by the Heroic team. The installer's trailing `gtk-launch heroic` misses the Flatpak's desktop id, so it opens from the launcher instead."
+
+[ollama-cuda]
+source = "dnf"
+names = ["ollama"]
+reason = "Install > AI > Ollama picks ollama-cuda when nvidia-smi exists. Fedora ships no CUDA build (CUDA is not redistributable in Fedora); its ollama runs the CPU and ROCm backends, which is what an NVIDIA machine gets until a CUDA variant exists."
+
+[ollama-rocm]
+source = "dnf"
+names = ["ollama"]
+reason = "Install > AI > Ollama picks ollama-rocm when rocminfo exists. Fedora's single ollama RPM already ships the ROCm backend (/usr/lib/ollama/libggml-hip.so)."
+
+[vim]
+source = "dnf"
+names = ["vim-enhanced"]
+reason = "Install > Editor > Vim and Setup > Defaults > Editor > Vim. Fedora's vim is vim-enhanced, which Provides vim; pkg.py verifies installs with rpm -q <name>, so the Provides alone made `omarchy-pkg-add vim` report a failed install (same as [vi])."
+
+[lib32-vulkan-intel]
+source = "dnf"
+names = ["mesa-vulkan-drivers.i686"]
+reason = "omarchy-install-gaming-gpu-lib32 (Steam, Lutris, Heroic, Battle.net). Fedora's 32-bit Mesa Vulkan drivers (Intel and AMD alike) are the i686 build of mesa-vulkan-drivers; there is no lib32- package."
+
+[lib32-vulkan-radeon]
+source = "dnf"
+names = ["mesa-vulkan-drivers.i686"]
+reason = "See [lib32-vulkan-intel]: the same i686 mesa-vulkan-drivers serves AMD."
+
+[lib32-nvidia-utils]
+source = "skip"
+reason = "NVIDIA's 32-bit userspace on Fedora is RPM Fusion's xorg-x11-drv-nvidia-libs.i686, which pulls the akmod driver stack; kernel drivers are the user's (omedora/AGENTS.md §6). Users on RPM Fusion's driver install it with the driver."
+
+[lib32-nvidia-580xx-utils]
+source = "skip"
+reason = "See [lib32-nvidia-utils]: the legacy-branch NVIDIA userspace is likewise part of the user's driver install."
+
+[wine-staging]
+source = "dnf"
+names = ["wine"]
+reason = "omarchy-install-gaming-lutris. Fedora ships upstream Wine (wine), with no staging build; Lutris downloads its own Wine runners for games that need one."
+
+[wine-gecko]
+source = "dnf"
+names = ["mingw32-wine-gecko", "mingw64-wine-gecko"]
+reason = "omarchy-install-gaming-lutris. Fedora splits Wine's Gecko into the mingw32/mingw64 builds."
+
+[python-protobuf]
+source = "dnf"
+names = ["python3-protobuf"]
+reason = "omarchy-install-gaming-lutris. Fedora's Python 3 module naming."
+
+[umu-launcher]
+source = "skip"
+reason = "Not in Fedora, RPM Fusion or Flathub. Lutris works without it (it fetches its own runtimes), so Install > Gaming > Lutris only reports this skip; Install > Gaming > Battle.net, which runs through umu, is hidden on Fedora. Packaging candidate (Python + zipapp, no compiled parts)."
+
+[openbsd-netcat]
+source = "dnf"
+names = ["netcat"]
+satisfied_by = ["nmap-ncat"]
+reason = "Install > Windows (omarchy-windows-vm). Fedora's netcat is the OpenBSD netcat; nmap-ncat (the usual /usr/bin/nc on Fedora) serves the same purpose and is kept when present."
+
+[dropbox-cli]
+source = "skip"
+reason = "No dropbox-cli on Fedora: RPM Fusion's dropbox ships the same control script as /usr/bin/dropbox, but the Dropbox panel and installer call dropbox-cli, so Install > Service > Dropbox is hidden on Fedora. Follow-up: a Fedora installer with a dropbox-cli shim."
+
+[python-gpgme]
+source = "dnf"
+names = ["python3-gpg"]
+reason = "Dropbox's signature check. Fedora's Python GPGME bindings are python3-gpg."
+
+[t3code-bin]
+source = "skip"
+reason = "AUR-only. Install > AI > T3 Code installs the upstream AppImage on every distro, which Remove > AI > T3 Code already finds by path."
+
+[t3code-nightly-bin]
+source = "skip"
+reason = "See [t3code-bin]."
+
+[claude-desktop]
+source = "skip"
+reason = "Not in Fedora, RPM Fusion or Flathub. Install > AI > Claude Desktop is hidden on Fedora (its row's distro gate), so only Remove's guard asks for it."
+
+[openai-codex-desktop]
+source = "skip"
+reason = "ChatGPT/Codex desktop is AUR-only; not in Fedora, RPM Fusion or Flathub. Install > AI > ChatGPT Desktop is hidden on Fedora."
+
+[amp-desktop-bin]
+source = "skip"
+reason = "4.5.0's Install > AI > Amp Desktop. Amp ships only a vendor .deb (static.ampcode.com), which the AUR package repackages; not in Fedora, RPM Fusion or Flathub, and not redistributable through a COPR. Install > AI > Amp Desktop is hidden on Fedora; Remove > AI > Amp Desktop stays hidden because a skip is never present."
+
+[hermes-desktop]
+source = "skip"
+reason = "Hermes Desktop: omarchy-install-hermes-cli needs the Arch package's /usr/share/hermes-desktop/install.sh and /opt/hermes-desktop install stamp to set up in-app updates. Not in Fedora, RPM Fusion or Flathub. Install > AI > Hermes and Setup > Defaults > Agent > Hermes are hidden on Fedora. Packaging candidate: an RPM reproducing that layout, like the openclaw seed."
+
+[lmstudio-bin]
+source = "skip"
+reason = "LM Studio ships an AppImage only; not in Fedora, RPM Fusion or Flathub. Install > AI > LM Studio is hidden on Fedora."
+
+[perplexity]
+source = "skip"
+reason = "Perplexity's desktop app is AUR-only; not in Fedora, RPM Fusion or Flathub. Install > AI > Perplexity is hidden on Fedora."
+
+[cursor-bin]
+source = "skip"
+reason = "Cursor publishes no repository or Flathub app (AppImage and one-off .rpm downloads). Install > Editor > Cursor is hidden on Fedora, and Setup > Defaults > Editor > Cursor shows only once `cursor` is installed."
+
+[visual-studio-code-bin]
+source = "skip"
+reason = "Microsoft's VS Code RPM comes from Microsoft's own repo (a third-party repo needs approval, packages.md §7); Flathub's com.visualstudio.code is an unofficial, sandboxed wrapper with no `code` on PATH. Install > Editor > VSCode is hidden on Fedora; Setup > Defaults shows VSCode once `code` is installed."
+
+[zed]
+source = "skip"
+reason = "Zed is not in Fedora or RPM Fusion; Flathub's dev.zed.Zed puts no `zeditor` on PATH, which the Omarchy defaults need. Install > Editor > Zed is hidden on Fedora; Setup > Defaults shows Zed once `zeditor` is installed. Packaging candidate (Rust, large)."
+
+[omazed]
+source = "skip"
+reason = "Omarchy's Zed theme integration, installed with zed; see [zed]."
+
+[sublime-text-4]
+source = "skip"
+reason = "Sublime HQ's RPM comes from its own repo (a third-party repo needs approval, packages.md §7). Install > Editor > Sublime Text is hidden on Fedora; Setup > Defaults shows it once `subl` is installed."
+
+[omarchy-emacs]
+source = "skip"
+reason = "Omarchy's packaged Emacs configuration (omarchy-pkgs); not packaged for Fedora. Install > Editor > Emacs is hidden on Fedora; Setup > Defaults > Editor > Emacs shows once `emacs` (Fedora's own package) is installed."
+
+[google-chrome]
+source = "skip"
+reason = "Chrome comes from Google's own repo (google-chrome-stable; a third-party repo needs approval, packages.md §7), and omarchy-install-browser configures /opt and /etc paths a Flatpak doesn't have. Install > Browser > Chrome is hidden on Fedora; Setup > Defaults shows Chrome once google-chrome-stable is installed."
+
+[microsoft-edge-stable-bin]
+source = "skip"
+reason = "Edge comes from Microsoft's own repo; see [google-chrome]. Setup > Defaults shows Edge once microsoft-edge-stable is installed."
+
+[brave-bin]
+source = "skip"
+reason = "Brave comes from Brave's own repo, and omarchy-install-browser configures /opt/brave.com paths and the `brave` command, which Brave's RPM (brave-browser) and Flathub's com.brave.Browser don't provide. Install > Browser > Brave is hidden on Fedora."
+
+[brave-origin-bin]
+source = "skip"
+reason = "See [brave-bin]."
+
+[zen-browser-bin]
+source = "skip"
+reason = "Zen ships a tarball, AppImage and Flathub app (app.zen_browser.zen) but no Fedora package; omarchy-install-browser expects the `zen-browser` command and zen.desktop. Install > Browser > Zen is hidden on Fedora; Setup > Defaults shows Zen once `zen-browser` is installed."
+
+[1password]
+source = "skip"
+reason = "1Password's RPM comes from its own repo (a third-party repo needs approval, packages.md §7); Flathub's com.onepassword.OnePassword has no `1password` command or browser integration, which the installer uses. Install > Service > 1Password is hidden on Fedora."
+
+[nordvpn-bin]
+source = "skip"
+reason = "NordVPN's RPM comes from its own repo (a third-party repo needs approval). Install > Service > NordVPN is hidden on Fedora."
+
+[notion-desktop]
+source = "skip"
+reason = "4.5.0's Install > Service > Notion. Notion publishes no Linux app; notion-desktop repackages its Electron build for Arch, and it is not in Fedora or RPM Fusion, and Flathub has only third-party wrappers (Cohesion). Install > Service > Notion is hidden on Fedora."
+
+[once-bin]
+source = "skip"
+reason = "37signals ONCE CLI, AUR-only. Install > Service > ONCE is hidden on Fedora."
+
+[symfony-cli]
+source = "skip"
+reason = "Symfony's CLI comes from Symfony's own Cloudsmith repo (third-party). Install > Development > PHP > Symfony is hidden on Fedora."
+
+[xpadneo-dkms]
+source = "skip"
+reason = "A DKMS kernel module; kernel modules are out of omedora's scope on Fedora (omedora/AGENTS.md §6). Install > Gaming > Xbox Controllers is hidden on Fedora."
+
+[ttf-meslo-nerd]
+source = "skip"
+reason = "Install > Style > Font > Meslo LG Mono. Fedora packages no Nerd Fonts; omedora-nerd-fonts carries only JetBrains Mono and Cascadia (the base fonts). The row is hidden on Fedora. Packaging candidate: add the family to omedora-nerd-fonts.spec (a release-tarball repackage)."
+
+[ttf-firacode-nerd]
+source = "skip"
+reason = "Install > Style > Font > Fira Code; see [ttf-meslo-nerd]."
+
+[ttf-victor-mono-nerd]
+source = "skip"
+reason = "Install > Style > Font > Victor Code; see [ttf-meslo-nerd]."
+
+[ttf-bitstream-vera-mono-nerd]
+source = "skip"
+reason = "Install > Style > Font > Bitstream Vera Mono; see [ttf-meslo-nerd]."
+
+[ttf-iosevka-nerd]
+source = "skip"
+reason = "Install > Style > Font > Iosevka; see [ttf-meslo-nerd]."
+
+# --- Omarchy 4.6 base and menu packages -------------------------------------
+
+[adwaita-cursors]
+source = "dnf"
+names = ["adwaita-cursor-theme"]
+reason = "Arch/Fedora name translation. New Omarchy 4.6 base package."
+
+[nodejs]
+source = "dnf"
+names = ["nodejs22"]
+reason = "Fedora 44 versions Node.js (nodejs22 provides `nodejs`, the default stream); dnf resolves no package named plain `nodejs`. New Omarchy 4.6 base package."
+
+[noto-fonts-cjk-vf]
+source = "dnf"
+names = ["google-noto-sans-cjk-vf-fonts", "google-noto-serif-cjk-vf-fonts"]
+reason = "Variable-font CJK Noto, replacing noto-fonts-cjk in Omarchy 4.6's base."
+
+[xorg-xrandr]
+source = "dnf"
+names = ["xrandr"]
+reason = "Arch/Fedora name translation (Wine tray menus need it). New Omarchy 4.6 base package."
+
+[terminus-font]
+source = "skip"
+reason = "Console font for Omarchy's boot splash and kmscon setup, both Arch-only; Fedora keeps Plymouth and its own console font."
+
+[greetd]
+source = "skip"
+reason = "Omarchy 4.6 replaces SDDM with greetd. Omedora keeps GDM and never switches the display manager on Fedora (install/login/greetd.sh and migration 1795834060 are Arch-only)."
+
+[kmscon]
+source = "skip"
+reason = "Draws Omarchy's post-factory-reset setup; Arch-only with greetd (see [greetd])."
+
+[seatd]
+source = "skip"
+reason = "Seat daemon for Omarchy's greetd greeter session; Fedora keeps GDM (see [greetd])."
+
+[sway]
+source = "skip"
+reason = "Compositor for Omarchy's greetd greeter; Fedora keeps GDM (see [greetd])."
+
+["wlroots0.20"]
+source = "skip"
+reason = "Library for the greetd greeter's sway; Fedora keeps GDM (see [greetd])."
+
+[omarchy-boot-secure]
+source = "skip"
+reason = "Omarchy's UEFI Secure Boot signing for its own boot images (Limine/UKI). Fedora boots shim-signed kernels; Setup > Security > Secure Boot is Arch-only."
+
+[omarchy-screensaver]
+source = "dnf"
+names = ["omarchy-screensaver"]
+reason = "Omarchy 4.6's native Wayland screensaver (Rust, github.com/omacom/omarchy-screensaver). Not in Fedora; built from source by omedora/packaging/copr/omarchy-screensaver.spec (vendored offline cargo, like tensaku) at /usr/lib/omarchy-screensaver/, the path omarchy-launch-screensaver execs."
+
+[omarchy-themes-intros]
+source = "dnf"
+names = ["omarchy-themes-intros"]
+reason = "Theme intro videos, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-intros). Noarch data built by omedora/packaging/copr/omarchy-themes-intros.spec into /usr/share/omarchy/themes/<theme>/backgrounds/intros, where omarchy-theme-set looks."
+
+[omarchy-themes-loops]
+source = "dnf"
+names = ["omarchy-themes-loops"]
+reason = "Theme background loops, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-loops). Noarch data built by omedora/packaging/copr/omarchy-themes-loops.spec into /usr/share/omarchy/themes/<theme>/backgrounds/loops."
+
+[omarchy-local-ai]
+source = "skip"
+reason = "Local model runtime for the agents panel (podman + per-model systemd units). Not packaged for Fedora; its migrations are Arch-only."
+
+[fantasi]
+source = "skip"
+reason = "Omarchy's image maker (omacom app, new 4.6 base package). It only drives omarchy-local-ai's image models, which are Arch-only (skipped above), so on Fedora it would install with nothing to run. Package it when local-ai is ported."
+
+[flowtunes]
+source = "skip"
+reason = "Omarchy's music app (omacom app, new 4.6 base package). It only plays omarchy-local-ai's music model, which is Arch-only (skipped above), so on Fedora it would install with nothing to run. Package it when local-ai is ported."
+
+[folio]
+source = "dnf"
+names = ["folio"]
+reason = "Files, Omarchy 4.6's file manager (Qt6, github.com/omacom/folio): omarchy-launch-files, the dock and the portal FileChooser call it. Not in Fedora; built from source by omedora/packaging/copr/folio.spec (CMake). Its org.freedesktop.FileManager1 service is left to Nautilus, which stays on Fedora (the baseline and GNOME both use it)."
+
+[omaview]
+source = "dnf"
+names = ["omaview"]
+reason = "Omarchy 4.6's picture viewer and media player (Qt6, github.com/omacom/omaview); screen-recording and download notifications open it. Not in Fedora; built from source by omedora/packaging/copr/omaview.spec (CMake). Requires ffmpeg/ffprobe by path."
+
+[plain]
+source = "dnf"
+names = ["plain"]
+reason = "Omarchy 4.6's default text editor (Qt6, github.com/omacom/plain); omarchy-launch-editor and Setup > Defaults > Editor > Plain use it. Not in Fedora; built from source by omedora/packaging/copr/plain.spec (CMake)."
+
+[qtengine]
+source = "dnf"
+names = ["qtengine", "qtengine-qt5"]
+reason = "Qt platform theme (github.com/kossLAN/qtengine); 4.6's envs.lua sets QT_QPA_PLATFORMTHEME=qtengine. Not in Fedora; built by omedora/packaging/copr/qtengine.spec, split like the PKGBUILD into the Qt 6 theme and qtengine-qt5 so Qt 5 apps are themed too. Rebuild it when Fedora moves to a new Qt minor release (private platform-theme API)."
+
+[pi-coding-agent]
+source = "skip"
+reason = "No coding agent is installed out of the box on Fedora; agents install from Install > AI > CLI (mise, bin/fedora/install-ai-cli)."
+
+[playwright-cli]
+source = "skip"
+reason = "npm-based browser automation CLI for coding agents. Not installed out of the box on Fedora, like the other agent tooling (Omedora installs no AI coding tools by default); a user's own mise playwright stays (migration 1796437732)."
+
+[maplemono-nf-cn-basic]
+source = "skip"
+reason = "Maple Mono NF CN, the CJK-region terminal font; not packaged for Fedora. Install > Style > Font > Maple is hidden on Fedora."
+
+[maplemono-nf-cn]
+source = "skip"
+reason = "See [maplemono-nf-cn-basic]."
+
+# Coding agents: Omarchy's repository packages. On Fedora omarchy-install-ai-cli
+# installs them with mise (install/packages/fedora-ai-cli.list), so the package
+# names never resolve; the Install rows stay, the Remove rows never show.
+
+[openai-codex]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[grok-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[opencode]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[github-copilot-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[crush-bin]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[cursor-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[antigravity-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[muse-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[oh-my-pi]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[openrouter-ori]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[kimi-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[qwen-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[deepseek-dsh]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[minimax-code]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[freebuff]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[kilocode-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[devin-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[amp-cli]
+source = "skip"
+reason = "Coding agent package; on Fedora omarchy-install-ai-cli installs it with mise (see the comment above)."
+
+[github-cli]
+source = "dnf"
+names = ["gh"]
+reason = "Arch/Fedora name translation (Setup > Git and Install > CLI > GitHub)."
+
+[basecamp-cli]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > Basecamp is hidden on Fedora."
+
+[hey-cli]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > HEY is hidden on Fedora."
+
+[hunk]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > Hunk is hidden on Fedora."
+
+[cloudflare-cli]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > CLI > Cloudflare is hidden on Fedora."
+
+[gamemode]
+source = "dnf"
+names = ["gamemode"]
+reason = "Same name in Fedora main (Install > Gaming > Tools)."
+
+[gamescope]
+source = "dnf"
+names = ["gamescope"]
+reason = "Same name in Fedora main (Install > Gaming > Tools)."
+
+[mangohud]
+source = "dnf"
+names = ["mangohud"]
+reason = "Same name in Fedora main (Install > Gaming > Tools)."
+
+[lib32-gamemode]
+source = "dnf"
+names = ["gamemode.i686"]
+reason = "Fedora ships 32-bit libraries as the .i686 build of the same package."
+
+[lib32-mangohud]
+source = "dnf"
+names = ["mangohud.i686"]
+reason = "Fedora ships 32-bit libraries as the .i686 build of the same package."
+
+[steam-devices]
+source = "dnf"
+names = ["steam-devices"]
+reason = "Same name on Fedora (controller udev rules)."
+
+[nvidia-prime]
+source = "skip"
+reason = "Arch's prime-run wrapper for hybrid NVIDIA laptops; Fedora's NVIDIA driver (RPM Fusion) ships its own offload setup."
+
+[xpadneo]
+source = "skip"
+reason = "Xbox controller driver from Omarchy's linux-omarchy kernel line; kernel modules are Fedora's. Its migrations are Arch-only."
+
+[ladybird-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Browser > Ladybird is hidden on Fedora."
+
+[hex-bin]
+source = "skip"
+reason = "AUR binary (Hex dictation); not packaged for Fedora. Setup > Defaults > Dictation > Hex is hidden on Fedora."
+
+[dingtalk-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Service > DingTalk is hidden on Fedora."
+
+[wechat-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Service > WeChat is hidden on Fedora."
+
+[epic-games-launcher-bin]
+source = "skip"
+reason = "AUR binary; not packaged for Fedora. Install > Gaming > Epic is hidden on Fedora (Heroic covers Epic)."
+
+[opencode-desktop]
+source = "skip"
+reason = "Omarchy repository package; not packaged for Fedora. Install > AI > Desktop > OpenCode is hidden on Fedora."
+
+[antigravity]
+source = "skip"
+reason = "Omarchy repository package (Google Antigravity desktop); not packaged for Fedora. Install > AI > Desktop > Antigravity is hidden on Fedora."
+# CJK input methods: engines the user does not want. These are skip entries, not
+# EXCLUDED_PACKAGES lines, because something ADDS them at runtime:
+# migrations/1791367434.sh runs `omarchy-pkg-add fcitx5-mozc fcitx5-hangul
+# fcitx5-chinese-addons fcitx5-chewing`, and Setup > Typing > Input Methods does
+# the same per engine. `add` on a skip entry prints the reason and exits 0, so
+# the migration queue continues; an excluded-but-unmapped package instead answers
+# "bake it into the image build" and exits 1, which aborts every later migration
+# (the trap documented in build.sh's EXCLUDED_PACKAGES comment).
+[fcitx5-mozc]
+source = "skip"
+reason = "Japanese input (fcitx5 mozc engine). Not shipped: no CJK typing on this desktop. Upstream carries it in the base list and migrations/1791367434.sh adds it by name; this entry keeps that add a clean no-op."
+
+[fcitx5-hangul]
+source = "skip"
+reason = "Korean input (fcitx5 hangul engine). Not shipped; see [fcitx5-mozc]."
+
+[fcitx5-chewing]
+source = "skip"
+reason = "Chinese input (fcitx5 chewing engine, zhuyin). Not shipped; see [fcitx5-mozc]."
+
+[fcitx5-chinese-addons]
+source = "skip"
+reason = "Chinese input (fcitx5 pinyin and table engines). Not shipped; see [fcitx5-mozc]."
+
+[fcitx5-table-extra]
+source = "skip"
+reason = "Extra fcitx5 table engines (cangjie5 and friends). Not shipped; see [fcitx5-mozc]."

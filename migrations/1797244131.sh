@@ -1,5 +1,8 @@
 echo "Remove obsolete intel-lpmd wake-boost sleep hook on Arrow Lake-H, Panther Lake, and Wildcat Lake laptops"
 
+# omedora: skipped on Fedora — the intel-lpmd hook is located by a pacman query, and Fedora ships no intel-lpmd
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 if ! omarchy-hw-intel || ! omarchy-battery-present; then
   exit 0
 fi

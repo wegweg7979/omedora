@@ -18,6 +18,8 @@ if _G.omarchy_default_bindings ~= false then
   require("default.hypr.bindings.utilities")
   require("default.hypr.bindings.dictation")
   require_optional.module("default.hypr.bindings.applications")
+  -- Hurunagus additions (read-aloud, weather/fleet boards) in a fork-owned file.
+  require_optional.module("default.hypr.bindings.hurunagus")
 end
 if _G.omarchy_default_gestures ~= false then
   require("default.hypr.gestures")

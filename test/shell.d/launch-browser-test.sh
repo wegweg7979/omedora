@@ -271,6 +271,16 @@ launch_webapp() {
     OMARCHY_TEST_BROWSER_LAUNCH="$launch_log" OMARCHY_TEST_BROWSER_NOTIFY="$notify_log" \
     bash "$ROOT/bin/omarchy-launch-webapp" "https://example.test/app" 2>/dev/null || true
 }
+cat >"$XDG_DATA_DIRS/applications/brave-origin.desktop" <<'EOF'
+[Desktop Entry]
+Exec=brave-origin-stable %U
+EOF
+cp "$mock_bin/chromium" "$mock_bin/brave-origin-stable"
+launch_webapp
+grep -F -- '-- brave-origin-stable --app=https://example.test/app' "$launch_log" >/dev/null ||
+  fail "a web app falls back to the image's Chromium-based browser when Chrome and Chromium are absent" "$(cat "$launch_log" 2>/dev/null)"
+rm "$XDG_DATA_DIRS/applications/brave-origin.desktop" "$mock_bin/brave-origin-stable"
+
 cat >"$XDG_DATA_DIRS/applications/chromium.desktop" <<'EOF'
 [Desktop Entry]
 Exec=chromium %U

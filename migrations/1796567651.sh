@@ -1,5 +1,8 @@
 echo "Show the disk unlock prompt on the HP OmniBook 3 16-ct0 (Snapdragon C1)"
 
+# omedora: skipped on Fedora — the OmniBook 3 boot modules need a rebuilt initramfs and Arch hardware packages
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # See install/hardware/hp/fix-hp-omnibook-3-16-ct0-boot.sh. The modules only
 # take effect once the boot image is rebuilt, so the done marker goes down after
 # the rebuild: a failed rebuild leaves this pending and the next run repeats it.

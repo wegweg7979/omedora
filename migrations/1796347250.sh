@@ -1,5 +1,8 @@
 echo "Enable sleep and USB/PCIe wakeup tuning on the HP OmniBook 5 Laptop 14-he0xxx"
 
+# omedora: skipped on Fedora — the OmniBook 5 sleep tuning ships as an Arch support package with Docker/hardware files
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 dmi_dir="${OMARCHY_HP_OMNIBOOK_5_DMI_DIR:-/sys/class/dmi/id}"
 
 if ! omarchy-hw-aarch64-qualcomm ||

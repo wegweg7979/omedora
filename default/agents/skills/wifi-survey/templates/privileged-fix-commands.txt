@@ -1,0 +1,61 @@
+<host> <topic> fixes — commands to run ON <host> (as <user>; sudo will prompt)
+Prepared by <agent>, <date>.  Reversible — revert block at the end.
+No passwords in this file: <how the steps avoid needing one>.
+
+=====================================================================
+WHAT IS TRUE RIGHT NOW (so you can eyeball each change)
+=====================================================================
+  <setting> ......... <value read off the host, not assumed>
+  <setting> ......... <value>
+
+=====================================================================
+STEP 1 — <one-line goal, in his words>
+=====================================================================
+<command>
+<command>
+
+why each line:
+  <command> .......... <what it changes and what it buys, one line>
+  <command> .......... <...>
+
+=====================================================================
+STEP 2 — <next goal>
+=====================================================================
+<command>
+
+why: <the reason, including the trade-off or risk he should know about>
+     <the escape hatch if this step fails part-way>
+
+=====================================================================
+APPLY, THEN VERIFY
+=====================================================================
+<commands to apply>
+
+<commands to verify>
+
+expect: <what the output should look like, in one line>
+
+=====================================================================
+OPTIONAL — <the GUI / router-side step only he can do>
+=====================================================================
+<where in the UI, plus the command that reads the value he needs first>
+
+=====================================================================
+REVERT — back to exactly the state before these steps
+=====================================================================
+<commands>
+
+=====================================================================
+APPENDIX — <known edge case, e.g. the device fails to initialise>
+=====================================================================
+<how to check it>
+<the fix>
+<why the fix works, in one line>
+
+---
+Delivery checklist for the agent:
+  ssh <host> 'cat > ~/<topic>-fixes.txt' < local.txt   # home dir, never /tmp
+  sha256sum on both ends                               # prove it landed intact
+  no secrets in the file (nmcli --ask if a passphrase is needed)
+  every step reversible, and the revert block copy-pasteable
+  one line of WHY under each command or block — he reads these item by item

@@ -10,6 +10,7 @@ local modules = {
   "games",
   "geforce",
   "hermes",
+  "hurutube",
   "inkscape",
   "jetbrains",
   "localsend",

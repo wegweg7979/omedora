@@ -1,5 +1,8 @@
 echo "Take the GPU memory raise back from machines with a discrete AMD GPU"
 
+# omedora: skipped on Fedora — the GPU memory limit is a boot parameter, and Omarchy's boot tooling does not own Fedora's
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # See omarchy-apply-gpu-memory, which raised the cap for any AMD GPU and now
 # raises it only when every AMD GPU is an APU. The cap is a kernel option, so
 # taking it back rebuilds the boot image and applies from the next boot.

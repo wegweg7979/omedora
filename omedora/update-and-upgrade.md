@@ -124,7 +124,8 @@ policy.
 `bin/fedora/update-available`. It runs `dnf check-upgrade` scoped to the Omedora
 COPR repo ID from `bin/omedora-copr` and writes the state files consumed by the
 Quickshell update indicator. Pending kernel or unrelated Fedora updates do not
-light the Omedora indicator.
+light the Omedora indicator. A check that fails exits 2, so the shell keeps its
+last answer and tries again rather than showing "up to date".
 
 ## Fedora release upgrades
 

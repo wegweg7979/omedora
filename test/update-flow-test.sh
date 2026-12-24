@@ -10,7 +10,8 @@
 #            snapshot `create` routes to omedora-snapshot.
 #   PART 2 — bin/fedora/update-available writes the same state files the shell
 #            widget reads and honors the upstream exit contract
-#            (0 = updates listed on stdout, 1 = "System is up to date"),
+#            (0 = updates listed on stdout, 1 = "System is up to date",
+#            2 = the check failed),
 #            driven through the $OMEDORA_DNF_CMD seam.
 #   PART 3 — bin/omarchy-update-restart attributes kernels via rpm on Fedora
 #            (pacman is absent there; a bare pacman probe would always prompt
@@ -664,12 +665,30 @@ out=$(OMARCHY_DISTRO=fedora OMEDORA_DNF_CMD="$FAKE_DNF" \
       OMEDORA_COPR_REPO_ID="" \
       bash "$ROOT/bin/omarchy-update-available" 2>&1) \
   && rc=0 || rc=$?
-assert_equals "missing COPR identity reports no updates" "1" "$rc"
+assert_equals "missing COPR identity is a failed check -> exit 2" "2" "$rc"
 assert_output_contains "missing COPR identity fails closed" "$out" \
   "Could not resolve the version-scoped Omedora repository"
 [[ ! -s $DNF_ARGS_LOG ]] \
   && pass "missing COPR identity never runs an unscoped dnf check" \
   || fail "missing COPR identity never runs an unscoped dnf check"
+
+# A failing dnf (offline, broken metadata) is neither "updates" nor "current".
+stub_broken="$SCRATCH/fake-dnf-broken"
+printf '#!/bin/bash\necho "cannot reach mirror" >&2\nexit 1\n' >"$stub_broken"; chmod +x "$stub_broken"
+out=$(OMARCHY_DISTRO=fedora OMEDORA_DNF_CMD="$stub_broken" OMEDORA_COPR_REPO_ID="$SCOPED_REPO_ID" \
+      bash "$ROOT/bin/omarchy-update-available" 2>&1) \
+  && rc=0 || rc=$?
+assert_equals "failed check -> exit 2" "2" "$rc"
+assert_output_contains "failed check says why" "$out" "cannot reach mirror"
+[[ $out != *"System is up to date"* ]] \
+  && pass "failed check does not claim to be up to date" \
+  || fail "failed check does not claim to be up to date"
+
+# omarchy-update asks this before its AUR step; on Fedora nothing is pending.
+OMARCHY_DISTRO=fedora bash "$ROOT/bin/omarchy-update-aur-pkgs" --pending >/dev/null 2>&1 && rc=0 || rc=$?
+assert_equals "no AUR packages are pending on Fedora" "1" "$rc"
+OMARCHY_DISTRO=fedora bash "$ROOT/bin/omarchy-update-aur-pkgs" >/dev/null 2>&1 && rc=0 || rc=$?
+assert_equals "the AUR step is a no-op on Fedora" "0" "$rc"
 
 # ===========================================================================
 echo "# --- PART 3: update-restart kernel attribution via rpm ---"

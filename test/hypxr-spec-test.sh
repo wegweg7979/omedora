@@ -23,12 +23,12 @@ done
 
 grep -qE '^Version:[[:space:]]+0\.57\.2$' "$COPR/hyprland.spec" \
   && pass "stable Hyprland is 0.57.2" || fail "stable Hyprland is 0.57.2"
-grep -qE '^%global commit bd3fbb5d8852da16937a072d340c5571766cb160$' "$HYPXR" \
+grep -qE '^%global commit b59b8e99b40faabbc6fd079cb2eeff21a384951f$' "$HYPXR" \
   && pass "HypXRland current branch tip is pinned" || fail "HypXRland current branch tip is pinned"
-grep -qE '^%global snapshot 20261204\.1$' "$HYPXR" \
-  && pass "HypXRland uses the Dec 4 snapshot revision" \
-  || fail "HypXRland uses the Dec 4 snapshot revision"
-grep -qF 'da36eb2009a30df8fe6fdc609b22a11905e49d52452d11f5bbf4a7823b384dcf  hypxrland-bd3fbb5d8852da16937a072d340c5571766cb160.tar.gz' \
+grep -qE '^%global snapshot 20261223\.1$' "$HYPXR" \
+  && pass "HypXRland uses the Dec 23 snapshot revision" \
+  || fail "HypXRland uses the Dec 23 snapshot revision"
+grep -qF 'b3415b693790819d986089b269382cfbb65fbc8ae9b37e5cd2c22a00f0c443a9  hypxrland-b59b8e99b40faabbc6fd079cb2eeff21a384951f.tar.gz' \
   "$COPR/hypxrland.spec.sources" \
   && pass "HypXRland current archive checksum is pinned" \
   || fail "HypXRland current archive checksum is pinned"
@@ -272,7 +272,7 @@ grep -qx 'Slice=session.slice' "$MONADO_UNIT" \
   || fail "monado-xreal unit runs in session.slice, out of uresourced's app.slice"
 
 MONADO="$COPR/monado-xreal.spec"
-# HypXRland bd3fbb5d8's subprojects/monado submodule pin (unchanged since 0af4a4fa2).
+# HypXRland b59b8e99b's subprojects/monado submodule pin (unchanged since 0af4a4fa2).
 grep -qx '%global commit 6a22af15e7e0be12b28db9f12071c20100fad476' "$MONADO" \
   && pass "monado-xreal pins HypXRland's Monado submodule commit" \
   || fail "monado-xreal pins HypXRland's Monado submodule commit"

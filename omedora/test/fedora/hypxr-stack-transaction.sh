@@ -88,7 +88,7 @@ REPO
 
     stack_rpm=$(find /repo -name "hypxrland-stack-*.rpm" -print -quit)
     rpm -qp --requires "$stack_rpm" | grep -F \
-      "hypxrland >= 0.57.2^20261204.1.gitbd3fbb5d8-1"
+      "hypxrland >= 0.57.2^20261223.1.gitb59b8e99b-1"
     rpm -qp --requires "$stack_rpm" | grep -F \
       "wivrn-hypxr >= 26.6.2^20260820.1.git3729c7b31-1"
     rpm -q --requires hypxrcompose | grep -Fx /usr/bin/ffmpeg

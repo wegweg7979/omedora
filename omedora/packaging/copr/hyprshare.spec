@@ -17,7 +17,7 @@
 # tarball hypxrland.spec builds, with no Libs, so the plugin links no Lua of its
 # own and binds to the compositor's.
 
-%global hypxrland_evr 0.57.2^20261204.1.gitbd3fbb5d8-1%{?dist}
+%global hypxrland_evr 0.57.2^20261223.1.gitb59b8e99b-1%{?dist}
 %global commit acfd6deb881f862422f12883650b00d9a7154e6f
 %global shortcommit %(c=%{commit}; echo ${c:0:9})
 %global snapshot 20261205
@@ -27,7 +27,7 @@
 
 Name:           hyprshare
 Version:        0^%{snapshot}.git%{shortcommit}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Switch what a screenshare shows without restarting it, for HypXRland
 
 License:        BSD-3-Clause
@@ -144,6 +144,9 @@ fi
 %{_prefix}/lib/hypxrland/plugins/%{name}/%{name}.so
 
 %changelog
+* Thu Dec 24 2026 omedora <noreply@omedora> - 0^20261205.gitacfd6deb8-2
+- Rebuild for HypXRland 0.57.2^20261223.1.gitb59b8e99b-1.
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0^20261205.gitacfd6deb8-1
 - Update to acfd6de (branch hyprland-0.57), the port to Hyprland 0.57, for
   HypXRland 0.57.2^20261204.1.gitbd3fbb5d8-1 (aquamarine 0.16.0, hyprgraphics

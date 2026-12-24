@@ -11,14 +11,14 @@
 # bumped; test/hypxr-spec-test.sh checks the pin. Lua 5.5 headers as in
 # omarchy-hyprland-titlebars.spec.
 
-%global hypxrland_evr 0.57.2^20261204.1.gitbd3fbb5d8-1%{?dist}
+%global hypxrland_evr 0.57.2^20261223.1.gitb59b8e99b-1%{?dist}
 %global upstream_name omarchy-hyprland-titlebars
 %global lua_version 5.5.0
 %global _lto_cflags %{nil}
 
 Name:           omarchy-hyprland-titlebars-hypxr
 Version:        0.7.4
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Titlebars for Omarchy's floating workspaces, built for HypXRland
 
 License:        BSD-3-Clause AND MIT
@@ -98,6 +98,9 @@ grep -qF "$PWD/lua-include/lua.h" deps.txt
 %{_prefix}/lib/hypxrland/plugins/%{upstream_name}/titlebars.so
 
 %changelog
+* Thu Dec 24 2026 omedora <noreply@omedora> - 0.7.4-2
+- Rebuild for HypXRland 0.57.2^20261223.1.gitb59b8e99b-1.
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0.7.4-1
 - Update to omarchy-hyprland-titlebars 0.7.4, matching the stock package, for
   HypXRland 0.57.2^20261204.1.gitbd3fbb5d8-1 (0.2.2's pass-element API does not

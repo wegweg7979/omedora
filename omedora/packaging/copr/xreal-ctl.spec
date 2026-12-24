@@ -15,8 +15,8 @@
 # every node under 3318:0424/0426/0428/0432 (the hidraw nodes included) with
 # uaccess, so no rule of our own is needed.
 
-%global snapshot 20261204.1
-%global commit bd3fbb5d8852da16937a072d340c5571766cb160
+%global snapshot 20261223.1
+%global commit b59b8e99b40faabbc6fd079cb2eeff21a384951f
 %global shortcommit %(c=%{commit}; echo ${c:0:9})
 
 Name:           xreal-ctl
@@ -87,6 +87,9 @@ $ctl detect >/dev/null 2>&1 || status=$?
 %{_bindir}/xreal-ctl
 
 %changelog
+* Thu Dec 24 2026 omedora <noreply@omedora> - 0^20261223.1.gitb59b8e99b-1
+- Follow hypxrland to b59b8e99b; contrib/xreal is unchanged.
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0^20261204.1.gitbd3fbb5d8-1
 - Follow hypxrland to bd3fbb5d8 (Hyprland 0.57.2); contrib/xreal is unchanged.
 

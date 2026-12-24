@@ -26,8 +26,8 @@
 # 0.57.x requires 5.5.
 
 %global base_version 0.57.2
-%global snapshot 20261204.1
-%global commit bd3fbb5d8852da16937a072d340c5571766cb160
+%global snapshot 20261223.1
+%global commit b59b8e99b40faabbc6fd079cb2eeff21a384951f
 %global shortcommit %(c=%{commit}; echo ${c:0:9})
 %global udis86_commit 5336633af70f3917760a6d441ff02d93477b0c86
 %global lua_version 5.5.0
@@ -200,10 +200,10 @@ export PKG_CONFIG_PATH="%{_builddir}/hypxrland-lua-prefix/lib/pkgconfig${PKG_CON
 export GIT_COMMIT_HASH=%{commit}
 export GIT_BRANCH=hypxrland
 export GIT_COMMIT_MESSAGE="packaged HypXRland snapshot %{shortcommit}"
-export GIT_COMMIT_DATE=2026-12-04
+export GIT_COMMIT_DATE=2026-12-23
 export GIT_DIRTY=clean
-export GIT_TAG=v%{base_version}-502-g%{shortcommit}
-export GIT_COMMITS=8517
+export GIT_TAG=v%{base_version}-506-g%{shortcommit}
+export GIT_COMMITS=8521
 
 %cmake \
   -GNinja \
@@ -275,6 +275,12 @@ XDG_RUNTIME_DIR="$runtime_dir" %{__cmake_builddir}/Hyprland --version |
 %{_prefix}/lib/hypxrland/pkgconfig/
 
 %changelog
+* Thu Dec 24 2026 omedora <noreply@omedora> - 0.57.2^20261223.1.gitb59b8e99b-1
+- Refresh to b59b8e99b: hyprctl dispatch translates the classic tagwindow
+  dispatcher under a Lua config, so scripts and game mods that tag their window
+  for stereo work with Omarchy's Lua configuration. The mpv stereo script tags
+  through the Lua form. No new dependencies; submodule pins are unchanged.
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0.57.2^20261204.1.gitbd3fbb5d8-1
 - Rebase onto Hyprland 0.57.2 (hypxrland-0.57.2 bd3fbb5d8: the 0.57.0 port
   plus the plugin-path redirect commits through 0af4a4fa2), for Omarchy 4.6.

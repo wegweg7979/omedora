@@ -897,6 +897,10 @@ reason = "Library for the greetd greeter's sway; Fedora keeps GDM (see [greetd])
 source = "skip"
 reason = "Omarchy's UEFI Secure Boot signing for its own boot images (Limine/UKI). Fedora boots shim-signed kernels; Setup > Security > Secure Boot is Arch-only."
 
+[fwupd-efi-omarchy-signed]
+source = "skip"
+reason = "fwupd's capsule loader signed with Omarchy's own Secure Boot key. omarchy-update-firmware adds it only where omarchy-boot-secure is enabled, which is Arch-only; Fedora ships its loader signed for shim (fwupd-efi)."
+
 [omarchy-screensaver]
 source = "dnf"
 names = ["omarchy-screensaver"]

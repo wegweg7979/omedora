@@ -359,6 +359,12 @@ install -Dpm644 etc/systemd/oomd.conf.d/10-omarchy.conf \
 # mount-rate and binfmt drop-ins (boot policy). The
 # wayland-wm@hyprland.desktop keep-shell drop-in is installed above under
 # Omedora's own unit name (see the systemd user units section).
+# DELIBERATELY NOT INSTALLED from etc/ (Omarchy 4.6.2 additions), for the same
+# reasons: the Wi-Fi power-save dispatcher and udev rule (they act on the
+# omarchy-wifi-powersave.conf policy, a reference copy here), the captive-portal
+# DNS dispatcher, the passwordless `iw scan abort` grant for the speed test
+# (the omarchy-speedtest client isn't packaged for Fedora), the Motorcomm
+# Ethernet and Intel NPU udev rules, and the Radxa Orion WirePlumber drop-in.
 # DELIBERATELY NOT INSTALLED from etc/: mkinitcpio.conf.d/, limine-entry-tool.d/,
 # sddm.conf.d/ (Arch / sddm-only), nsswitch.conf, security/faillock.conf,
 # cups/, plymouth/ (never-touch; reference copies in etc-overrides/ above),

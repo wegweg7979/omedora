@@ -270,17 +270,24 @@ fi
 # the headless output (the one the harness controls) and switch the rest off.
 # This runs after the reload above, which would drop these runtime rules.
 if [[ -n "$SIG" ]] && hyprctl monitors -j 2>/dev/null | grep -q '"HEADLESS-1"'; then
-  hyprctl eval "hl.monitor({ output = \"HEADLESS-1\", mode = \"${RES}@60\", position = \"0x0\", scale = 1 })" >/dev/null 2>&1 || true
-  for other in $(hyprctl monitors -j 2>/dev/null | python3 -c 'import sys,json;[print(m["name"]) for m in json.load(sys.stdin) if m["name"]!="HEADLESS-1"]' 2>/dev/null); do
-    hyprctl eval "hl.monitor({ output = \"$other\", disabled = true })" >/dev/null 2>&1 || true
-  done
-  for _ in $(seq 1 10); do
-    hyprctl monitors -j 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);sys.exit(0 if len(d)==1 and d[0]["name"]=="HEADLESS-1" and d[0]["scale"]==1 else 1)' 2>/dev/null && break
+  # A config reload still in flight can land after the rules and drop them, so
+  # apply them again until the layout holds for three checks in a row.
+  held=0
+  for _ in $(seq 1 30); do
+    if hyprctl monitors -j 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);sys.exit(0 if len(d)==1 and d[0]["name"]=="HEADLESS-1" and d[0]["scale"]==1 else 1)' 2>/dev/null; then
+      (( ++held >= 3 )) && break
+    else
+      held=0
+      hyprctl eval "hl.monitor({ output = \"HEADLESS-1\", mode = \"${RES}@60\", position = \"0x0\", scale = 1 })" >/dev/null 2>&1 || true
+      for other in $(hyprctl monitors -j 2>/dev/null | python3 -c 'import sys,json;[print(m["name"]) for m in json.load(sys.stdin) if m["name"]!="HEADLESS-1"]' 2>/dev/null); do
+        hyprctl eval "hl.monitor({ output = \"$other\", disabled = true })" >/dev/null 2>&1 || true
+      done
+    fi
     sleep 0.5
   done
   read -r MON MW MH < <(hyprctl monitors -j 2>/dev/null | python3 -c \
     'import sys,json;d=json.load(sys.stdin);print(d[0]["name"],d[0]["width"],d[0]["height"]) if d else print("","0","0")' 2>/dev/null)
-  log "pinned monitor: ${MON:-<none>} ${MW}x${MH} ($(hyprctl monitors -j 2>/dev/null | python3 -c 'import sys,json;print(len(json.load(sys.stdin)))' 2>/dev/null) active)"
+  log "pinned monitor: ${MON:-<none>} ${MW}x${MH} ($(hyprctl monitors -j 2>/dev/null | python3 -c 'import sys,json;print(len(json.load(sys.stdin)))' 2>/dev/null) active, held $held)"
 fi
 
 HYPR_WL=$(hyprctl instances -j 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["wl_socket"])' 2>/dev/null)

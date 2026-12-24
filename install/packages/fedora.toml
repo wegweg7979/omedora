@@ -665,6 +665,11 @@ source = "dnf"
 names = ["ollama"]
 reason = "Install > AI > Ollama picks ollama-rocm when rocminfo exists. Fedora's single ollama RPM already ships the ROCm backend (/usr/lib/ollama/libggml-hip.so)."
 
+[ollama-vulkan]
+source = "dnf"
+names = ["ollama"]
+reason = "Install > AI > Ollama picks ollama-vulkan on Apple Silicon Macs (Omarchy 4.6.2). Fedora has one ollama RPM."
+
 [vim]
 source = "dnf"
 names = ["vim-enhanced"]

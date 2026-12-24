@@ -5,8 +5,8 @@ Omedora 4 has three separate identities. They must not be conflated.
 | Identity | Source | Current value | Purpose |
 | --- | --- | --- | --- |
 | Omedora release | `omedora/version` | `0.3.0-beta.1` | Public version and release tag |
-| Reported Omarchy base | `omedora/base-version` | `4.6.1` | User-facing upstream compatibility label |
-| Immutable git base | `omedora-base-20261220-omarchy4-9cf54d39` | `9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c` | Rebase and byte-identity audit anchor |
+| Reported Omarchy base | `omedora/base-version` | `4.6.3` | User-facing upstream compatibility label |
+| Immutable git base | `omedora-base-20261224-omarchy4-470ba00c` | `470ba00c2fc246eaa5903863d9a81c48225687e1` | Rebase and byte-identity audit anchor |
 
 The root `version` file belongs to upstream Omarchy. It remains unchanged even
 when its historical prerelease text is less precise than Omedora's immutable

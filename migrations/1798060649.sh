@@ -1,5 +1,9 @@
 echo "Disable Wi-Fi power save on Qualcomm QCC2072"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 omarchy-hw-pci 17cb:1112 || exit 0
 [[ -x /usr/bin/omarchy-network-wifi-powersave ]] || exit 0
 

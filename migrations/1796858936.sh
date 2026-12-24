@@ -1,5 +1,9 @@
 echo "Enable the Microsoft Surface Laptop 8 front camera relay and tuning"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 if ! omarchy-hw-aarch64-qualcomm || ! omarchy-hw-match-device-tree microsoft,surface-laptop-8-13p8 microsoft,surface-laptop-8-15; then
   exit 0
 fi

@@ -1,5 +1,9 @@
 echo "Hard-protect the desktop session's memory and kill apps on pressure alone"
 
+# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
+# defaults stay in force.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # These drop-ins are not pacman backup files, so their content only lacks
 # MemoryMin until the omarchy-settings package that ships it lands; any value
 # counts, so a hand edit never holds the queue.

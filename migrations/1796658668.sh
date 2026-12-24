@@ -1,5 +1,9 @@
 echo "Enable speaker tuning for the Lenovo Yoga Slim 7x 14Q8X9 (83ED)"
 
+# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
+# from Fedora, not Omarchy's repository.
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 sku=$(cat /sys/class/dmi/id/product_sku 2>/dev/null || true)
 if [[ ${sku,,} != "lenovo_mt_83ed_bu_idea_fm_yoga slim 7 14q8x9" ]]; then
   exit 0

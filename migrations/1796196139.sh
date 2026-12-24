@@ -1,5 +1,9 @@
 echo "Install the generation-correct Intel VAAPI driver"
 
+# omedora: skipped on Fedora — hardware video acceleration is Fedora/RPM Fusion territory
+# (install/hardware/all-fedora.sh skips intel/video-acceleration.sh).
+[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+
 # The Intel VA-API driver packages are only available on x86.
 omarchy-hw-x86 || exit 0
 

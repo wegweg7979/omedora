@@ -170,6 +170,17 @@ if grep -vE '^[[:space:]]*#' "$SPEC" | grep -qE '%\{_libdir\}/voxtype'; then
 else
   pass "no tier path uses %{_libdir} (/usr/lib64)"
 fi
+# The man-page glob must follow cargo's build-script output layout:
+# <target>/release/build/<crate>/<hash>/out/man. A `voxtype-*` crate dir never
+# matches, so the loop silently installed nothing and the file list failed the
+# build.
+if grep -qE 'release/build/voxtype/\*/out/man/\*\.1' "$SPEC" \
+   && ! grep -qE 'release/build/voxtype-\*/out/man' "$SPEC"; then
+  pass "man glob follows cargo's build-script dir layout (voxtype/<hash>/out/man)"
+else
+  fail "man glob follows cargo's build-script dir layout (voxtype/<hash>/out/man)"
+fi
+
 # No `$$` shell vars in CODE: rpm expands $$ to its own PID, so `$$m` in a
 # scriptlet silently tests/installs garbage (this shipped zero man pages
 # once). Comment lines (optional leading whitespace + #) are exempt — rpm only

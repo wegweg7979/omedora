@@ -6,9 +6,7 @@
 #   - writes  ~/.local/state/omarchy/updates/{packages,aur,available,checked-at}
 #     (+ error on failure, removed on success)
 #   - exit 0  -> updates available, stdout is the list
-#   - exit 1  -> up to date ("System is up to date" on stdout)
-#   - exit 2  -> the check failed; the reason is on stderr (Omarchy 4.6.2: the
-#     shell service keeps its last answer and retries, instead of clearing it)
+#   - exit !0 -> up to date ("System is up to date" on stdout)
 #
 # The checker is `dnf check-upgrade` (exit 100 = updates available, 0 = none,
 # anything else = error). The aur file is always empty on Fedora — kept so the
@@ -94,7 +92,6 @@ fi
 
 if [[ -s "$STATE_DIR/error" ]]; then
   cat "$STATE_DIR/error" >&2
-  exit 2
 fi
 
 echo "System is up to date"

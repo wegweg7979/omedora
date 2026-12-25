@@ -2,7 +2,7 @@ echo "Give the ASUS Zenbook A16 (UX3607OA) working speakers, microphones and ASU
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/asus/fix-asus-zenbook-a16-speakers.sh and the
 # asus-zenbook-a16-ux3607oa speaker tuning.

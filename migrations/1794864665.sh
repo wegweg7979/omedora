@@ -2,7 +2,7 @@ echo "Install the Surface Laptop 7 15\"'s support package on installs made befor
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # microsoft-surface-laptop-7-support reads the battery pack's cycle count from
 # the Surface controller (surface-laptop-7-battery) and keeps the infrared

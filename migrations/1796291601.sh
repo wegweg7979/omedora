@@ -2,7 +2,7 @@ echo "Move legacy Apple Silicon screen-share picker and voxtype builds to packag
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Legacy omarchy-mac installed hyprland-preview-share-picker-git and built
 # voxtype from AUR source on aarch64. Match exact package names on Apple

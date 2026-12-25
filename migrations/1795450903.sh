@@ -2,7 +2,7 @@ echo "Unload MediaTek MT7925 Bluetooth cleanly on shutdown or reboot"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # MediaTek MT7925 / AMD RZ717 combo cards can wedge their internal USB
 # Bluetooth interface across warm reboots without a clean driver teardown.

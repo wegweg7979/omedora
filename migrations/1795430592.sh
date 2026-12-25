@@ -2,7 +2,7 @@ echo "Stop the Lenovo Yoga Slim 7x DSPs and Wi-Fi around hibernation, so it resu
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Existing installs predate the hibernation service the board setup installs.
 omarchy-hw-aarch64-qualcomm && omarchy-hw-match "83ED" || exit 0

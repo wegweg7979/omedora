@@ -1,8 +1,7 @@
 echo "Use a linear 55-80 °C T2 Mac fan curve to prevent thermal throttling"
 
-# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
-# from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+# omedora: skipped on Fedora — the T2 Mac fan curve is Apple hardware support packaged by Omarchy
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 if ! omarchy-hw-pci 106b:1801 106b:1802; then
   exit 0

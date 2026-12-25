@@ -2,7 +2,7 @@ echo "Stop suspending a docked laptop on external power when its display blinks"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 dropin=/etc/systemd/logind.conf.d/30-lid-external-power.conf
 

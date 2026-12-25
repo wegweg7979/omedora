@@ -2,7 +2,7 @@ echo "Let Intel GPUs map all of RAM but 8 GiB, not half"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See omarchy-apply-gpu-memory, which now raises the cap for Intel graphics on
 # xe as well as AMD. The cap is a kernel option, so it takes a boot image

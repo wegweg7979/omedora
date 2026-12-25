@@ -2,7 +2,7 @@ echo "Autoload the ntsync kernel module for Proton and Wine gaming performance"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 conf="/etc/modules-load.d/ntsync.conf"
 

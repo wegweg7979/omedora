@@ -5,7 +5,7 @@ echo "Keep the mise CLI tools Omedora declared for every user, now that Omarchy 
 # declared only the non-agent tools there. The ones this user has installed
 # move to their own mise config at the version they were, so they stay on PATH.
 # The rest are one Install > CLI action away, as on Arch.
-[[ "$(omarchy-distro)" == "fedora" ]] || exit 0
+[[ "$(omarchy-distro)" == fedora* ]] || exit 0
 omarchy-cmd-present mise || exit 0
 
 if [[ -n $(omarchy-mise-default-tools list) ]]; then

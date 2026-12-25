@@ -530,6 +530,70 @@ Panel {
     forgetDevice(dev)
   }
 
+  // 'r' opens the friendly-name editor on the selected device, the keyboard
+  // route to the same editor the pencil button opens.
+  function renameSelected() {
+    if (focusSection !== "known" && focusSection !== "connected") return
+    openRenamePrompt(deviceAt(focusSection, selectedIndex))
+  }
+
+  // Renaming is offered on exactly the devices forgetting is: the ones BlueZ
+  // remembers. A predicate rather than a section test, because the editor
+  // outlives the row it opened on — forgetting a device while its editor is
+  // open leaves the object alive in the scan and moves it to the discovered
+  // section, where the row offers no rename and an alias would not survive
+  // discovery dropping it anyway.
+  function renameable(device) {
+    return !!device && (device.connected || device.paired || device.bonded || device.trusted)
+  }
+
+  function openRenamePrompt(device) {
+    if (!device || !device.address || !renameable(device)) return
+    // Reopening the row already being edited keeps what has been typed;
+    // moving to a different device starts from that device's own name.
+    if (renameAddress !== device.address) renameText = Model.friendlyName(device)
+    renamePrefillPending = true
+    renameAddress = device.address
+  }
+
+  function cancelRename() {
+    renameAddress = ""
+  }
+
+  // Writing BlueZ's Alias. The empty string is not a special case we invent:
+  // BlueZ itself restores Alias to the advertised name when it is written one,
+  // so clearing the field IS the reset, with no state of our own to unwind.
+  //
+  // The write waits for commit rather than following the field, because the
+  // lists are sorted by label — a live alias write would re-sort the list, and
+  // carry the editor away, on every keystroke.
+  function commitRename() {
+    var device = deviceForAddress(renameAddress)
+    // Asked again here, not only when the lists change: those signals are what
+    // close the editor, and a commit can land ahead of one.
+    if (!renameable(device)) { cancelRename(); return }
+    var next = String(renameText || "").trim()
+    if (next !== Model.friendlyName(device)) device.name = next
+    cancelRename()
+  }
+
+  // The editor cannot outlive its device being remembered: forgetting one, or
+  // losing it from a scan, takes the row it opened on with it, and a stale
+  // address would reopen the editor on whichever device inherited that row.
+  function syncRenameTarget() {
+    if (renameAddress !== "" && !renameable(deviceForAddress(renameAddress))) cancelRename()
+  }
+
+  onRenameAddressChanged: {
+    if (renameAddress !== "") return
+    renameText = ""
+    renamePrefillPending = false
+    // The field held the keyboard; hand it back or j/k/Enter stay dead until
+    // the next click. Same handoff the network panel does when its passphrase
+    // prompt closes.
+    if (opened) Qt.callLater(function() { if (keyCatcher) keyCatcher.forceActiveFocus() })
+  }
+
   onOpenedChanged: {
     cancelRename()
     if (opened) {
@@ -1113,6 +1177,71 @@ Panel {
       fontFamily: root.bar.fontFamily
     }
 
+    // Anchored under the row body rather than filling the surface, so the
+    // device line above stays the only clickable part of the row.
+    Item {
+      id: renamePanel
+      visible: row.isRenaming
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.top: rowMouse.bottom
+      anchors.leftMargin: Style.space(10)
+      anchors.rightMargin: Style.space(10)
+      anchors.topMargin: Style.spacing.rowGap
+      implicitHeight: visible ? Math.max(renameField.implicitHeight, renameConfirm.implicitHeight) : 0
+      height: implicitHeight
+
+      TextField {
+        id: renameField
+        anchors.left: parent.left
+        anchors.right: renameConfirm.left
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.rightMargin: Style.space(6)
+        // The advertised name, so what clearing the field restores is on
+        // screen before it is cleared.
+        placeholderText: row.defaultName !== "" ? row.defaultName : "Device name"
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        foreground: root.bar.foreground
+        horizontalPadding: Style.spacing.controlGap
+        verticalPadding: Style.spacing.controlPaddingY
+        text: row.isRenaming ? root.renameText : ""
+
+        onTextChanged: if (row.isRenaming && text !== root.renameText) root.renameText = text
+        onAccepted: root.commitRename()
+        Keys.onEscapePressed: root.cancelRename()
+
+        // Prefilled and selected on open, so the name can be edited from the
+        // caret or replaced outright — and cleared, which is the reset, in one
+        // keystroke. A list rebuild re-runs this, and discovery reports several
+        // a second: those only restore focus, because reselecting mid-word
+        // would let the next keystroke eat what had been typed.
+        function takeFocus() {
+          if (!visible) return
+          forceActiveFocus()
+          if (!root.renamePrefillPending) return
+          selectAll()
+          root.renamePrefillPending = false
+        }
+
+        onVisibleChanged: if (visible) Qt.callLater(takeFocus)
+        Component.onCompleted: if (visible) Qt.callLater(takeFocus)
+      }
+
+      PanelActionButton {
+        id: renameConfirm
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        iconText: "󰄬"
+        tooltipText: renameField.text.trim() !== "" ? "Save name"
+          : (row.defaultName !== "" ? "Reset to " + row.defaultName : "Reset name")
+        foreground: root.bar.foreground
+        hoverColor: root.bar.foreground
+        fontFamily: root.bar.fontFamily
+        onClicked: root.commitRename()
+      }
+    }
+
     Item {
       id: rowContent
       anchors.left: parent.left
@@ -1120,7 +1249,7 @@ Panel {
       anchors.verticalCenter: rowMouse.verticalCenter
       anchors.leftMargin: Style.space(10)
       anchors.rightMargin: Style.space(10)
-      implicitHeight: Math.max(deviceIcon.implicitHeight, info.implicitHeight, forgetBtn.implicitHeight)
+      implicitHeight: Math.max(deviceIcon.implicitHeight, info.implicitHeight, rowButtons.implicitHeight)
 
       Text {
         id: deviceIcon

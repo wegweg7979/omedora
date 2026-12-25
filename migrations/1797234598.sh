@@ -1,8 +1,7 @@
 echo "Remove obsolete intel-lpmd wake-boost sleep hook on Lunar Lake laptops"
 
-# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
-# from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+# omedora: skipped on Fedora — the intel-lpmd hook is located by a pacman query, and Fedora ships no intel-lpmd
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 if ! omarchy-hw-intel || ! omarchy-battery-present; then
   exit 0

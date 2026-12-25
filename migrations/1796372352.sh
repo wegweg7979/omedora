@@ -1,9 +1,5 @@
 echo "Grant local seat access to DRM accelerator devices (Intel NPU)"
 
-# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
-# from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
-
 accel_rule=/etc/udev/rules.d/71-omarchy-accel-uaccess.rules
 
 if [[ ! -r $accel_rule ]]; then

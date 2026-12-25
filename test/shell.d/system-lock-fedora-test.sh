@@ -95,13 +95,18 @@ assert_lock_steps_ran() {
   local label="$1"
   local -a shutdown
 
-  mapfile -t shutdown < <(grep -E '^(pkill|timeout) ' "$call_log" | grep -v 1password)
-  [[ ${shutdown[0]:-} == "pkill -x ttfx" ]] ||
-    fail "$label: stops ttfx before closing its terminal" "calls: $(cat "$call_log")"
-  [[ ${shutdown[1]:-} == "timeout 1s pidwait -x ttfx" ]] ||
-    fail "$label: waits for ttfx to exit" "calls: $(cat "$call_log")"
-  [[ ${shutdown[2]:-} == "pkill -f [o]rg.omarchy.screensaver" ]] ||
-    fail "$label: closes the screensaver terminal after ttfx exits" "calls: $(cat "$call_log")"
+  mapfile -t shutdown < <(grep -E '^(pkill|timeout|hyprctl) ' "$call_log" | grep -v 1password)
+  # 4.6 replaced the ttfx terminal dance with the standalone screensaver binary:
+  # stop it, wait for it, then put the cursor back (a killed screensaver leaves
+  # it invisible). Assert by presence, not position — the layout reset and the
+  # 1password lock interleave with these lines.
+  screensaver='[/]usr/lib/omarchy-screensaver/omarchy-screensaver'
+  grep -qxF "pkill -f $screensaver" "$call_log" ||
+    fail "$label: stops the standalone screensaver" "calls: $(cat "$call_log")"
+  grep -qxF "timeout 1s pidwait -f $screensaver" "$call_log" ||
+    fail "$label: waits for the screensaver to exit" "calls: $(cat "$call_log")"
+  grep -qxF "hyprctl eval hl.config({ cursor = { invisible = false } })" "$call_log" ||
+    fail "$label: restores the cursor after the screensaver" "calls: $(cat "$call_log")"
   grep -q '^hyprctl switchxkblayout all 0$' "$call_log" ||
     fail "$label: resets the keyboard layout" "calls: $(cat "$call_log")"
   wait_for_call '^timeout --kill-after=1s 3s 1password --lock$' ||

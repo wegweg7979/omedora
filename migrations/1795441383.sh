@@ -1,7 +1,7 @@
 echo "Install coding agents and CLI tools as packages instead of mise tools"
 
 # omedora: skipped on Fedora — coding agents are mise tools on Fedora (Install > AI > CLI), not packages.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # The settings package drops every mise declaration. Until it has, stay
 # pending: the declarations would only install the tools through mise again.

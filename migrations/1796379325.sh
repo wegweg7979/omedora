@@ -2,7 +2,7 @@ echo "Install ROCm's GPU tools for AMD GPUs, so btop shows the GPU"
 
 # omedora: skipped on Fedora — it adds, swaps or removes Arch packages. On Fedora new base packages
 # arrive through omedora's managed set, and installed apps stay the user's.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 if ! omarchy-hw-x86 || ! omarchy-hw-pci --class 03 '1002:*'; then
   exit 0

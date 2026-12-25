@@ -2,7 +2,7 @@ echo "Add Shure MV7+ microphone panel and hidraw udev rule"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 rule_source="$OMARCHY_PATH/default/udev/shure-mv7plus.rules"
 plugin_manifest="$OMARCHY_PATH/shell/plugins/panels/mv7plus/manifest.json"

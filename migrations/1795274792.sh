@@ -2,7 +2,7 @@ echo "Show the disk unlock prompt on Snapdragon X laptops"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/qualcomm/hamoa-display.sh. The prompt needs the display
 # chain in the boot image, so it takes a rebuild. The Surface Laptop 7 13.8"

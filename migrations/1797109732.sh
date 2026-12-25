@@ -1,9 +1,5 @@
 echo "Keep the hibernation swapfile for hibernating only"
 
-# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
-# (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
-
 # Only machines with hibernation set up, and not already fully converted.
 [[ -f /etc/mkinitcpio.conf.d/omarchy_resume.conf ]] &&
   grep -q '^HOOKS+=(resume)$' /etc/mkinitcpio.conf.d/omarchy_resume.conf || exit 0

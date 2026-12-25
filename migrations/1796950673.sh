@@ -1,8 +1,7 @@
 echo "Hold CX at minimum operating level during sleep on the ASUS Zenbook 14 (UX3480QA)"
 
-# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
-# (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+# omedora: skipped on Fedora — the Zenbook 14 CX setting is a kernel command line and initramfs rebuild
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/asus/fix-asus-zenbook-14-ux3480qa-boot.sh. Stage only
 # the kernel command line drop-in and rebuild the boot image without rewriting

@@ -2,7 +2,7 @@ echo "Seed the 1Password extension for Google Chrome where Chromium has it"
 
 # omedora: skipped on Fedora — Omedora's browser on Fedora is Chromium; Google Chrome has no Fedora
 # source here.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # 1Password's installer only seeded Chromium's external extensions until Chrome
 # became the default, so switching to Chrome left the extension behind. Chrome

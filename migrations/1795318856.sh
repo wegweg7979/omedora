@@ -1,7 +1,7 @@
 echo "Install Pi as a package instead of a mise tool"
 
 # omedora: skipped on Fedora — coding agents are mise tools on Fedora (Install > AI > CLI), not packages.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # The settings package drops Pi's mise declaration. Until it has, stay pending:
 # the declaration would only install Pi through mise again.

@@ -2,7 +2,7 @@ echo "Switch single-kernel linux-omarchy systems to the prebuilt Intel IPU7 modu
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 omarchy-pkg-present intel-ipu7-drivers-dkms linux-omarchy || exit 0
 

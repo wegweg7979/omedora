@@ -12,6 +12,14 @@ SHELL_TEST_DIR="$ROOT/test/shell.d"
 
 export ROOT
 
+# Upstream's CI runs these unit tests on ubuntu-latest, where omarchy-distro
+# answers "arch" (unknown ID → the callers' `|| echo arch` fallback), so the
+# whole suite exercises the Arch bodies. On a Fedora-ostree host the same
+# scripts would take the immutable arm and every Arch-path test would fail for
+# the wrong reason. Pin the token to match CI; a test that wants the Fedora
+# path exports OMARCHY_DISTRO itself.
+export OMARCHY_DISTRO="${OMARCHY_DISTRO:-arch}"
+
 # Commands under test belong to this checkout, never to the one the running
 # session points OMARCHY_PATH at; the agent usage collectors load their
 # shared module from it.

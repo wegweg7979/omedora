@@ -2,7 +2,7 @@ echo "Let the DSPs start on Snapdragon machines whose root disk is on a USB-A po
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/qualcomm/firmware.sh. Starting the DSPs only drops a root
 # disk on the USB-C ports, so one on the USB-A ports no longer keeps them off,

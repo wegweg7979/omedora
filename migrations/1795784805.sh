@@ -2,7 +2,7 @@ echo "Re-enable deep sleep (s2idle) on the ASUS Zenbook A16 (UX3607OA)"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Full APSS + CXSD + AOSD + DDR deep sleep (~0.26 W) with reliable
 # Wi-Fi/BT/audio/lid resume requires linux-omarchy-dtbs >= 7.3-75 (s2idle-only

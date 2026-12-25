@@ -1,6 +1,6 @@
 # omedora: the system locale is Fedora's (anaconda/localectl, glibc langpacks);
 # there is no /etc/locale.gen or locale-gen. The Arch path below is unchanged.
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == fedora* ]]; then
   return 0 2>/dev/null || exit 0
 fi
 

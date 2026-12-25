@@ -1,9 +1,5 @@
 echo "Scale the desktop's memory floors to RAM on machines under 9 GiB"
 
-# omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
-# defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
-
 total_kib=$(awk '$1 == "MemTotal:" { print $2; exit }' /proc/meminfo 2>/dev/null)
 [[ $total_kib =~ ^[0-9]+$ ]] && (( total_kib > 0 && total_kib <= 9437184 )) || exit 0
 

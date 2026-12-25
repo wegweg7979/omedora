@@ -2,7 +2,7 @@ echo "Give the HP OmniBook Ultra 14 working speakers and microphones"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/hp/fix-hp-omnibook-ultra-14-speakers.sh. Migrations run
 # once per user, so a later user finds the package installed and leaves the

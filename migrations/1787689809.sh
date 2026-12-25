@@ -2,7 +2,7 @@ echo "Restore wired Xbox controller support alongside xpadneo"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 legacy_blacklist=/etc/modprobe.d/blacklist-xpad.conf
 

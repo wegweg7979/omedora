@@ -2231,7 +2231,6 @@ enable_user_unit() {
 }
 enable_user_unit bt-agent.service
 enable_user_unit omarchy-sleep-lock.service
-enable_user_unit omarchy-recover-internal-monitor.service
 mkdir -p "$HOME/.config/systemd/user/default.target.wants"
 for unit in pipewire-pulse.service pipewire-pulse.socket; do
   if [[ -e /usr/lib/systemd/user/$unit ]]; then

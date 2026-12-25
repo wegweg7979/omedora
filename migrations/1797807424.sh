@@ -1,8 +1,7 @@
 echo "Enable Panel Self Refresh on the ASUS Zenbook A14 (UX3407NA)"
 
-# omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
-# (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+# omedora: skipped on Fedora — Panel Self Refresh arrives as a kernel command line and initramfs rebuild
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/asus/fix-asus-zenbook-a14-ux3407na-boot.sh. Adds
 # msm.psr_enabled=1 to the zenbook-a14-ux3407na boot drop-in and rebuilds the

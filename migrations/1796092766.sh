@@ -1,8 +1,7 @@
 echo "Enable the ASUS Zenbook A14 (UX3407NA) front camera relay and tuning"
 
-# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
-# from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+# omedora: skipped on Fedora — the Zenbook A14 camera relay needs the Arch support package
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 if ! omarchy-hw-aarch64-qualcomm || ! omarchy-hw-match-device-tree asus,zenbook-a14-ux3407na; then
   exit 0

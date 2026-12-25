@@ -1,7 +1,7 @@
 echo "Ensure installed pacman signing keyrings are trusted"
 
-# omedora: skipped on Fedora — pacman's keyrings; RPM signing keys are dnf's.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+# omedora: skipped on Fedora — there is no pacman keyring on Fedora; dnf handles trust
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 (( EUID == 0 )) || [[ " $(id -nG) " == *" wheel "* ]] || exit 0
 

@@ -2,7 +2,7 @@ echo "Switch Xbox controller support on linux-omarchy from xpadneo-dkms to the p
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # Under Secure Boot the kernel refuses the module xpadneo-dkms signs locally; linux-omarchy-xpadneo carries the
 # kernel build's own signature. Machines with any other kernel installed stay on DKMS.

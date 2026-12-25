@@ -2,7 +2,7 @@ echo "Enable Panel Self Refresh on the Microsoft Surface Pro 11 OLED"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/microsoft/fix-surface-pro-11-boot.sh. Adds
 # msm.psr_enabled=1 to the surface-pro-11 boot drop-in and rebuilds the boot

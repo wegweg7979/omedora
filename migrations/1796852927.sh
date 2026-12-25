@@ -1,9 +1,5 @@
 echo "Guard the MediaTek MT7925 Bluetooth shutdown hook"
 
-# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
-# from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
-
 service=omarchy-mt7925-bluetooth-shutdown.service
 source_unit="$OMARCHY_PATH/default/systemd/system/$service"
 unit="/etc/systemd/system/$service"

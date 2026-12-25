@@ -2,7 +2,7 @@ echo "Stop the watchdog timeout error Snapdragon laptops print at shutdown"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/qualcomm/reboot-watchdog.sh. systemd reads it at the
 # next boot, so the shutdown after that one is the first without the error.

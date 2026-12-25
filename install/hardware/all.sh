@@ -1,7 +1,7 @@
 # omedora: Fedora runs the portable subset only (all-fedora.sh); the Arch list
-# below is byte-identical to upstream. See omedora/architecture.md
+# below follows upstream. See omedora/architecture.md
 # §"Omarchy 4 setup-system gating map" for the per-file decisions.
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == fedora* ]]; then
   source "$OMARCHY_INSTALL/hardware/all-fedora.sh"
   return 0 2>/dev/null || exit 0
 fi
@@ -77,7 +77,6 @@ run_logged "$OMARCHY_INSTALL/hardware/framework/qmk-hid.sh"
 
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-spi-keyboard.sh"
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-suspend-nvme.sh"
-run_logged "$OMARCHY_INSTALL/hardware/apple/fix-t2.sh"
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-brcmfmac-supplicant.sh"
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-brcmfmac-hibernate.sh"
 run_logged "$OMARCHY_INSTALL/hardware/apple/fix-facetimehd.sh"

@@ -2,7 +2,7 @@ echo "Keep Panel Replay on for the HP ZBook Ultra G3a 16 display fix"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # See install/hardware/hp/fix-hp-zbook-ultra-g3a-display.sh. Migration
 # 1795285870 wrote amdgpu.dcdebugmask=0x402; only the stutter bit (0x2) fixes

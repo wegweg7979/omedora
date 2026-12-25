@@ -18,7 +18,6 @@ omarchy-input-method configure --defaults || echo "Input method defaults deferre
 units=(
   bt-agent.service
   owed.service
-  omarchy-recover-internal-monitor.service
   omarchy-sleep-lock.service
   omarchy-migrate-notify.service
   omarchy-boot-notify.service

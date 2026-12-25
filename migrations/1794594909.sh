@@ -2,7 +2,7 @@ echo "Copy the USB4 router firmware for the Surface Laptop 8's second USB-C port
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # linux-omarchy now runs USB4 on the laptop's second USB-C port. That port's
 # router takes a firmware image of its own, which

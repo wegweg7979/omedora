@@ -2,7 +2,7 @@ echo "Build Snapdragon boot images with a stub that holds every device tree"
 
 # omedora: skipped on Fedora — boot images, the initramfs and kernel parameters are Fedora's
 # (dracut, grubby), not Omarchy's boot tooling.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 # linux-omarchy-dtbs 7.3-42 ships more Snapdragon device trees than Arch Linux
 # ARM's systemd stub has header room for, so ukify stops building the boot

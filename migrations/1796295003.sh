@@ -1,9 +1,5 @@
 echo "Grant active desktop user access to Qualcomm Hexagon NPU"
 
-# omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
-# from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
-
 if omarchy-hw-aarch64-qualcomm; then
   rule_source="$OMARCHY_PATH/default/udev/qualcomm-hexagon-npu.rules"
   rule_target=/etc/udev/rules.d/70-qualcomm-hexagon-npu.rules

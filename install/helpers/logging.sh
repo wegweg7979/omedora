@@ -52,23 +52,9 @@ omarchy_leaf_platform() {
     hardware/amd/* | \
       hardware/intel/* | \
       hardware/apple/* | \
-      hardware/asus-rog.sh | \
-      hardware/framework16.sh | \
-      hardware/framework/qmk-hid.sh | \
-      hardware/surface.sh | \
-      hardware/asus/fix-asus-ptl-display-backlight.sh | \
-      hardware/asus/fix-asus-ptl-b9406-display.sh | \
-      hardware/asus/fix-asus-ptl-b9406-touchpad.sh | \
-      hardware/asus/fix-z13-touchpad.sh | \
       hardware/hp/fix-hp-zbook-ultra-g3a-sleep.sh | \
       hardware/hp/fix-hp-zbook-ultra-g3a-display.sh | \
-      hardware/lenovo/fix-yoga-pro7-bass-speakers.sh | \
-      hardware/fix-bcm43xx.sh | \
-      hardware/fix-surface-keyboard.sh | \
-      user/hardware/asus/fix-audio-mixer.sh | \
-      user/hardware/asus/fix-mic.sh | \
-      user/hardware/framework/fix-f13-amd-audio-input.sh | \
-      user/hardware/dell/xps13-text-scaling.sh)
+      hardware/fix-bcm43xx.sh)
       _platform_out=x86
       return 0
       ;;

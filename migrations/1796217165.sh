@@ -2,7 +2,7 @@ echo "Tune T2 Mac fan curve to stay quiet under bursty loads"
 
 # omedora: skipped on Fedora — hardware support packages, firmware, udev rules and kernel modules come
 # from Fedora, not Omarchy's repository.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 if ! omarchy-hw-pci 106b:1801 106b:1802; then
   exit 0

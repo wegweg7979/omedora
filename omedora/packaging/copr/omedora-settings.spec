@@ -226,6 +226,22 @@ install -Dpm644 etc/systemd/user/wayland-wm@hyprland.desktop.service.d/10-keep-s
 # omarchy-hw-* scripts on matching machines, not packaged globally.
 install -Dpm755 default/systemd/system-sleep/unmount-fuse \
   %{buildroot}%{_prefix}/lib/systemd/system-sleep/unmount-fuse
+# 4.6.2's network and udev drop-ins the Fedora path keeps: the Wi-Fi powersave
+# policy, the accelerator uaccess rule the 1796372352 migration waits for, and
+# the time re-sync / captive-portal DNS dispatchers. Motorcomm (aarch64 boards)
+# and the CIX SoundWire profile stay reference copies under etc-overrides/.
+install -d %{buildroot}%{_sysconfdir}/udev/rules.d
+for f in 71-omarchy-accel-uaccess 99-omarchy-wifi-powersave; do
+  install -pm644 "etc/udev/rules.d/$f.rules" "%{buildroot}%{_sysconfdir}/udev/rules.d/$f.rules"
+done
+install -Dpm644 etc/udev/rules.d/60-omarchy-motorcomm-pm.rules \
+  %{buildroot}%{_datadir}/omarchy/etc-overrides/udev/rules.d/60-omarchy-motorcomm-pm.rules
+install -d %{buildroot}%{_sysconfdir}/NetworkManager/dispatcher.d
+for f in 90-omarchy-resync-time 90-omarchy-wifi-powersave 95-omarchy-captive-dns; do
+  install -pm755 "etc/NetworkManager/dispatcher.d/$f" "%{buildroot}%{_sysconfdir}/NetworkManager/dispatcher.d/$f"
+done
+install -Dpm644 etc/wireplumber/wireplumber.conf.d/50-cix-sky1-audio.conf \
+  %{buildroot}%{_datadir}/omarchy/etc-overrides/wireplumber/wireplumber.conf.d/50-cix-sky1-audio.conf
 # environment.d (systemd user-session environment generator drop-in dir).
 install -Dpm644 default/environment.d/10-omarchy-fcitx.conf \
   %{buildroot}%{_prefix}/lib/environment.d/10-omarchy-fcitx.conf
@@ -282,6 +298,14 @@ install -Dpm644 icon.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/omar
 # Fedora; all marked %%config(noreplace) so user edits survive upgrades.
 # ---------------------------------------------------------------------------
 install -Dpm644 etc/fastfetch/config.jsonc %{buildroot}%{_sysconfdir}/fastfetch/config.jsonc
+# speech-dispatcher output module for the Azure neural voice that `omarchy read`
+# and `fleetmsg send -u` speak through. A new, unowned path, so the module config
+# is owned here. The AddModule/DefaultModule registration has to go in
+# /etc/speech-dispatcher/speechd.conf, which the speech-dispatcher package owns —
+# this package does not touch owned /etc files, so the image bakes that one line
+# (build_files/build.sh) instead of a scriptlet rewriting it on every box.
+install -Dpm644 etc/speech-dispatcher/modules/edge-tts.conf \
+  %{buildroot}%{_sysconfdir}/speech-dispatcher/modules/edge-tts.conf
 # Env bootstrap for system login shells (sources OMARCHY_PATH/PATH setup).
 install -Dpm644 etc/profile.d/omarchy.sh %{buildroot}%{_sysconfdir}/profile.d/omarchy.sh
 # sudoers drop-ins (0440 per sudoers convention; /etc/sudoers.d owned by sudo).
@@ -293,7 +317,7 @@ install -Dpm644 etc/profile.d/omarchy.sh %{buildroot}%{_sysconfdir}/profile.d/om
 # a terminal, which omarchy update's single authorization relies on now that
 # Omarchy no longer revokes the timestamp between steps.
 install -d %{buildroot}%{_sysconfdir}/sudoers.d
-for f in omarchy-dns omarchy-passwd-tries omarchy-sudo-timeout omarchy-theme-browser omarchy-tzupdate; do
+for f in omarchy-dns omarchy-network-speedtest omarchy-passwd-tries omarchy-sudo-timeout omarchy-theme-browser omarchy-tzupdate; do
   install -pm440 "etc/sudoers.d/$f" "%{buildroot}%{_sysconfdir}/sudoers.d/$f"
 done
 install -Dpm644 etc/sudoers.d/omarchy-locale-generate \
@@ -359,12 +383,6 @@ install -Dpm644 etc/systemd/oomd.conf.d/10-omarchy.conf \
 # mount-rate and binfmt drop-ins (boot policy). The
 # wayland-wm@hyprland.desktop keep-shell drop-in is installed above under
 # Omedora's own unit name (see the systemd user units section).
-# DELIBERATELY NOT INSTALLED from etc/ (Omarchy 4.6.2 additions), for the same
-# reasons: the Wi-Fi power-save dispatcher and udev rule (they act on the
-# omarchy-wifi-powersave.conf policy, a reference copy here), the captive-portal
-# DNS dispatcher, the passwordless `iw scan abort` grant for the speed test
-# (the omarchy-speedtest client isn't packaged for Fedora), the Motorcomm
-# Ethernet and Intel NPU udev rules, and the Radxa Orion WirePlumber drop-in.
 # DELIBERATELY NOT INSTALLED from etc/: mkinitcpio.conf.d/, limine-entry-tool.d/,
 # sddm.conf.d/ (Arch / sddm-only), nsswitch.conf, security/faillock.conf,
 # cups/, plymouth/ (never-touch; reference copies in etc-overrides/ above),
@@ -459,8 +477,15 @@ desktop-file-validate %{buildroot}%{_datadir}/wayland-sessions/omedora.desktop
 # /etc drop-ins.
 %dir %{_sysconfdir}/fastfetch
 %config(noreplace) %{_sysconfdir}/fastfetch/config.jsonc
+%config(noreplace) %{_sysconfdir}/speech-dispatcher/modules/edge-tts.conf
 %{_sysconfdir}/profile.d/omarchy.sh
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-dns
+%config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-network-speedtest
+%config(noreplace) %{_sysconfdir}/udev/rules.d/71-omarchy-accel-uaccess.rules
+%config(noreplace) %{_sysconfdir}/udev/rules.d/99-omarchy-wifi-powersave.rules
+%attr(0755,root,root) %config(noreplace) %{_sysconfdir}/NetworkManager/dispatcher.d/90-omarchy-resync-time
+%attr(0755,root,root) %config(noreplace) %{_sysconfdir}/NetworkManager/dispatcher.d/90-omarchy-wifi-powersave
+%attr(0755,root,root) %config(noreplace) %{_sysconfdir}/NetworkManager/dispatcher.d/95-omarchy-captive-dns
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-passwd-tries
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-sudo-timeout
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-theme-browser

@@ -6,7 +6,7 @@
 
 Name:           hyprtoolkit
 Version:        0.7.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        A modern C++ Wayland-native GUI toolkit
 
 License:        BSD-3-Clause
@@ -72,6 +72,10 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Sat Dec 05 2026 omedora <noreply@omedora> - 0.7.0-2
+- Rebuild for the Omarchy 4.6 wave: the first attempt raced the aquamarine 0.16
+  and hyprutils 0.14.4 builds in the same submission.
+
 * Fri Dec 04 2026 omedora <noreply@omedora> - 0.7.0-1
 - Update to hyprtoolkit 0.7.0, the version Omarchy 4.6 stable ships
   (SONAME 6 -> 7; hyprland-guiutils is rebuilt with it). Built against

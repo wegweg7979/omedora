@@ -133,6 +133,16 @@ if ! omarchy-cmd-browser-handoff "$browser_exec" --app="$1" "${@:2}"; then
 
 
 
+# factory-reset tests: pin OMARCHY_DISTRO=arch in clean-env invocations.
+# env -i drops base-test.sh's pin; on a fedora-ostree dev host the real
+# detector answers fedora-ostree and trips the reset refusal arm. The Arch
+# bodies under test are unchanged.
+ALLOW["test/shell.d/factory-reset-elevation-test.sh"]='    (cd "$tmp" && env -i HOME="$tmp" PATH="$tmp/bin:$tmp/checkout with spaces:/usr/bin:/bin" \
+env -i HOME="$tmp" PATH="$tmp/bin:/usr/bin:/bin" CALL_LOG="$tmp/call" \'
+ALLOW["test/shell.d/factory-reset-prompt-test.sh"]='unshare -Ur env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" \
+  unshare -Ur env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" OMARCHY_BOOT_STORE="$tmp/boot-store" \
+unshare -Ur env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" OMARCHY_BOOT_STORE="$tmp/boot-store" \'
+
 # Two relocations in the menu data, combined under one key (a bash assoc array
 # overwrites on a second assignment to the same key, so both deleted lines
 # must share one value, newline-separated):

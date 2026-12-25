@@ -268,7 +268,7 @@ grep -q 'nvim-fedora.sh' "$ROOT/bin/omarchy-provision-user" \
   && pass "finalize-user sources the nvim bootstrap step on Fedora" \
   || fail "finalize-user sources the nvim bootstrap step on Fedora"
 # It must live inside the Fedora branch (not the Arch else / unconditionally).
-awk '/== "fedora" \]\]; then/{f=1} /^else$/{f=0} f && /nvim-fedora.sh/{found=1} END{exit !found}' \
+awk '/== "fedora/ && /\]\]; then/{f=1} /^else$/{f=0} f && /nvim-fedora.sh/{found=1} END{exit !found}' \
   "$ROOT/bin/omarchy-provision-user" \
   && pass "nvim bootstrap is inside the Fedora branch of finalize-user" \
   || fail "nvim bootstrap is inside the Fedora branch of finalize-user"

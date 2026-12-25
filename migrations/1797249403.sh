@@ -1,5 +1,9 @@
 echo "Disable Superwhisper keepMicrophoneReady on laptops to allow audio DSP suspend"
 
+# omedora: skipped on Fedora — Superwhisper isn't packaged for Fedora, and a busy superwhisper.service
+# would hold back every later migration.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 omarchy-battery-present || exit 0
 omarchy-pkg-present superwhisper-bin || exit 0
 

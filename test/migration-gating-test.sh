@@ -82,6 +82,7 @@ REVIEWED_WAITS["1791382872.sh"]='waits for /etc/mise/conf.d/omarchy-tools.toml, 
 REVIEWED_WAITS["1792504295.sh"]='waits only while the system mise tools list is non-empty and lacks qwen; 4.6 declares no tools, so the list is empty and it exits 0.'
 REVIEWED_WAITS["1795692660.sh"]='waits for omarchy-clock-resync.service and .timer in /usr/lib/systemd/user, which omedora-settings installs.'
 REVIEWED_WAITS["1796163594.sh"]='waits for $OMARCHY_PATH/config/cliamp/config.toml, shipped with config/ by omedora-settings; runs only when cliamp is installed.'
+REVIEWED_WAITS["1796372352.sh"]='waits for /etc/udev/rules.d/71-omarchy-accel-uaccess.rules, which omedora-settings installs (phase 5 restored it); no-ops after the reload when no accel device exists.'
 REVIEWED_WAITS["1796437732.sh"]='Fedora only; waits for the empty omarchy-tools.toml, which omedora-settings ships with the same update.'
 for f in "$MIGRATIONS_DIR"/*.sh; do
   base=$(basename "$f")

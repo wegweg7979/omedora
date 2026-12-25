@@ -204,6 +204,7 @@ v4_kept_packages=(
   hypxrvoice hypxrvoice-model-base-en
   wivrn-hypxr monado-xreal
   hypxrland-legacy-config hypxrland hypxrland-stack hypxrland-omedora
+  omarchy-speedtest omarchy-themes-hurunagus
 )
 
 # The known 3.8.2-era COPR set, used only when `dnf repoquery --installed`
@@ -418,6 +419,7 @@ retire	fastfetch/config.jsonc	f1c9a999a4f31a215b10474eeac8894ce6da220d680c30d2aa
 retire	fastfetch/config.jsonc	97aefdea2103d6c73e063bf0d11ad26da8fe60630305ac4eb2970cfc50cb0d91
 retire	fastfetch/config.jsonc	22565532d139ab8c2ddb21dcfe56460dc9f2f8a712b8d29f125c1c8b29beca37
 retire	fastfetch/config.jsonc	b65cb9ca36eed45929bfc35443762b14957d3847f6bed361a338224a87450e3a
+retire	fastfetch/config.jsonc	48069d5c200eda6f4b9d22b981fbc4c463ba8c068ed1a7681f162fe6cc448f5b
 # omedora: the brand-aware OS line (Omedora + Fedora version) changes the hash.
 retire	fastfetch/config.jsonc	3a4b12f6107c2d42abc16d93d899f0bc8a9a01272a074c31d16d6a26a0c0bb77
 retire	fastfetch/config.jsonc	3d153225131d3031b99b2e1a07e84d22cd0e51fcae1e701b08f6b6a558bc7a9c

@@ -1,5 +1,9 @@
 echo "Configure s2idle sleep on the HP OmniBook X 14-kr1xxx"
 
+# omedora: skipped on Fedora — a Snapdragon hardware leaf; its sleep/PCIe tuning
+# comes from the Arch hp-omnibook-x14-kr1-sleep helper and the device tree.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 if ! omarchy-hw-aarch64-qualcomm || ! omarchy-hw-match-device-tree hp,omnibook-x14-kr1xxx; then
   exit 0
 fi

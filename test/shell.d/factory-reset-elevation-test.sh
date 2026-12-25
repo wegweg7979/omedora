@@ -30,12 +30,14 @@ exit "${SUDO_STATUS:-0}"
 SH
 chmod +x "$tmp/bin/sudo"
 
+# env -i drops base-test.sh's OMARCHY_DISTRO=arch pin; pin it in the clean-env
+# invocations below or a fedora-ostree dev host trips the reset refusal arm.
 args=('argument with spaces' '' '--flag' '$(touch should-not-run)' $'two\nlines')
 expected=(env -- $'GUM_INPUT_PROMPT=Reset\nthis computer? ' 'GUM_STYLE=' "$tmp/packaged-reset" "${args[@]}")
 for invocation in "$tmp/checkout with spaces/reset" './checkout with spaces/reset' "$tmp/reset-link" "$tmp/packaged-reset" reset; do
   for status in 0 1 127; do
     actual_status=0
-    (cd "$tmp" && env -i HOME="$tmp" PATH="$tmp/bin:$tmp/checkout with spaces:/usr/bin:/bin" \
+    (cd "$tmp" && env -i OMARCHY_DISTRO=arch HOME="$tmp" PATH="$tmp/bin:$tmp/checkout with spaces:/usr/bin:/bin" \
       OMARCHY_PATH="$tmp/checkout with spaces" PACKAGED_PATH="$tmp/wrong-target" \
       GUM_INPUT_PROMPT=$'Reset\nthis computer? ' GUM_STYLE='' \
       NON_GUM_NOTE=$'ordinary note\nGUM_LABEL=still a note' CALL_LOG="$tmp/call" SUDO_STATUS="$status" \
@@ -51,7 +53,7 @@ for invocation in "$tmp/checkout with spaces/reset" './checkout with spaces/rese
   pass "factory reset pins $invocation to the packaged command and preserves arguments, styling and status"
 done
 
-env -i HOME="$tmp" PATH="$tmp/bin:/usr/bin:/bin" CALL_LOG="$tmp/call" \
+env -i OMARCHY_DISTRO=arch HOME="$tmp" PATH="$tmp/bin:/usr/bin:/bin" CALL_LOG="$tmp/call" \
   NON_GUM_NOTE=$'ordinary note\nGUM_LABEL=still a note' "$tmp/packaged-reset" "${args[@]}"
 mapfile -d '' -t actual <"$tmp/call"
 expected=(env -- "$tmp/packaged-reset" "${args[@]}")

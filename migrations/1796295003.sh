@@ -1,5 +1,9 @@
 echo "Grant active desktop user access to Qualcomm Hexagon NPU"
 
+# omedora: skipped on Fedora — a Snapdragon NPU leaf; its udev grant and the
+# accelerator devices it targets are Qualcomm hardware this line does not support.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 if omarchy-hw-aarch64-qualcomm; then
   rule_source="$OMARCHY_PATH/default/udev/qualcomm-hexagon-npu.rules"
   rule_target=/etc/udev/rules.d/70-qualcomm-hexagon-npu.rules

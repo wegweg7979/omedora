@@ -52,7 +52,9 @@ SH
 chmod +x "$tmp/bin/gum"
 
 status=0
-unshare -Ur env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" \
+# env -i drops base-test.sh's OMARCHY_DISTRO=arch pin; pin it in the clean-env
+# invocations below or a fedora-ostree dev host trips the reset refusal arm.
+unshare -Ur env -i OMARCHY_DISTRO=arch PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" \
   OMARCHY_LANGUAGE_FILE="$OMARCHY_LANGUAGE_FILE" SCREEN="$tmp/screen" \
   "$tmp/reset" >/dev/null 2>"$tmp/errors" || status=$?
 (( status == 0 )) || fail "factory reset accepts the typed confirmation" "$(cat "$tmp/errors")"
@@ -86,7 +88,7 @@ for phase in trial promoted; do
   printf 'phase=%s\n' "$phase" >"$tmp/boot-store/state"
   : >"$tmp/screen"
   status=0
-  unshare -Ur env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" OMARCHY_BOOT_STORE="$tmp/boot-store" \
+  unshare -Ur env -i OMARCHY_DISTRO=arch PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" OMARCHY_BOOT_STORE="$tmp/boot-store" \
     OMARCHY_LANGUAGE_FILE="$OMARCHY_LANGUAGE_FILE" SCREEN="$tmp/screen" \
     "$tmp/reset-main" >/dev/null 2>"$tmp/errors" || status=$?
   (( status == 1 )) || fail "factory reset refuses a machine halfway through the switch ($phase)" "$(cat "$tmp/errors")"
@@ -97,7 +99,7 @@ done
 printf 'phase=promoted\nfinal_step=packages\n' >"$tmp/boot-store/state"
 : >"$tmp/screen"
 status=0
-unshare -Ur env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" OMARCHY_BOOT_STORE="$tmp/boot-store" \
+unshare -Ur env -i OMARCHY_DISTRO=arch PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" OMARCHY_BOOT_STORE="$tmp/boot-store" \
   OMARCHY_LANGUAGE_FILE="$OMARCHY_LANGUAGE_FILE" SCREEN="$tmp/screen" \
   "$tmp/reset-main" >/dev/null 2>"$tmp/errors" || status=$?
 (( status == 1 )) || fail "factory reset refuses a switch that is finishing" "$(cat "$tmp/errors")"

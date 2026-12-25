@@ -1,5 +1,8 @@
 echo "Require signed packages from the Omarchy repository"
 
+# omedora: skipped on Fedora — Arch pacman.conf SigLevel surgery; Fedora verifies via its own repos.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # The [omarchy] repo predates the Omarchy packaging key, so existing installs
 # carry a SigLevel override that also accepts unsigned packages. Packages are
 # signed now, so drop the override and let the repo inherit the global

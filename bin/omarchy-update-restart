@@ -25,7 +25,7 @@ confirm_reboot() {
 # there. The loop below is unchanged apart from calling it; the Arch
 # definition is the upstream pacman call verbatim. See omedora/architecture.md §3.
 pkg_owns_file() { pacman -Qo "$1" &>/dev/null; }
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" || "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora-ostree" ]]; then
   pkg_owns_file() { rpm -qf "$1" &>/dev/null; }
 fi
 
@@ -45,7 +45,7 @@ if [[ $mode != "--services-only" ]]; then
   # omarchy-update hangs forever on the reboot prompt in containers: script(1)
   # gives gum a real pty, so gum's no-tty fast-fail never kicks in. Arch
   # behavior is unchanged (a real Arch system always has a package-owned kernel).
-  if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+  if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" || "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora-ostree" ]]; then
     if ! ls "$kernel_modules_path"/*/modules.builtin &>/dev/null; then
       kernel_updated=false
     fi

@@ -9,7 +9,7 @@
 # Arch installer and rewrites Limine; Fedora installs have neither, and the
 # bootloader and snapshot stack are Fedora's (omedora/AGENTS.md §6). Refuse
 # before self-elevating. The Arch path below is unchanged.
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" || "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora-ostree" ]]; then
   echo "Reset Computer isn't available on Omedora: Fedora installs have no factory snapshot." >&2
   exit 1
 fi

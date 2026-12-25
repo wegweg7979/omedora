@@ -92,7 +92,7 @@ omarchy-agent-cpu-supported "$agent" || exit 1
 # password at the machine. pkexec's 126, a prompt dismissed where one is shown,
 # is passed on as is.
 # omedora: Fedora has no agent packages; mise installs the agent for this user.
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" || "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora-ostree" ]]; then
   "$(dirname -- "${BASH_SOURCE[0]}")/fedora/install-ai-cli" "$agent" || exit
 else
   omarchy-pkg-add-curated "$package" || exit

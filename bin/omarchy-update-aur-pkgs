@@ -24,6 +24,7 @@ done
 # See omedora/architecture.md §3. Arch path below is unchanged.
 case "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" in
   fedora) [[ $mode == "pending" ]] && exit 1; exit 0 ;;
+  fedora-ostree) [[ $mode == "pending" ]] && exit 1; exit 0 ;;
 esac
 
 # mise exports GOROOT and GOBIN for its own Go. omarchy-upgrade-to-quattro runs

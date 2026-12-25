@@ -1,5 +1,8 @@
 echo "Point rc-channel installs at the rc package repository"
 
+# omedora: skipped on Fedora — Arch pacman mirror surgery; there is no pacman.conf here.
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
+
 # pacman-rc.conf shipped with [omarchy] pointing at the edge repository, a
 # leftover from when release candidates published there. Candidates now publish
 # to the dedicated rc channel, so a machine on the rc mirror was taking its

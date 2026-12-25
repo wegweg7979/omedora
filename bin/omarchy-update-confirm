@@ -3,7 +3,7 @@
 # omarchy:summary=Prompt for confirmation before starting an update
 
 # Fedora: point "What's new" at omedora's releases. Arch URL unchanged.
-if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" ]]; then
+if [[ "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora" || "${OMARCHY_DISTRO:-$(omarchy-distro 2>/dev/null || echo arch)}" == "fedora-ostree" ]]; then
   whats_new_url="https://github.com/AndrewGaspar/omedora/releases"
 else
   whats_new_url="https://github.com/omacom/omarchy/releases/latest"

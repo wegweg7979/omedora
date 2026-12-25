@@ -2,7 +2,7 @@ echo "Disable Wi-Fi power save on Intel BE211"
 
 # omedora: skipped on Fedora — machine-wide tuning that omedora-settings doesn't install; Fedora's
 # defaults stay in force.
-[[ "$(omarchy-distro)" == "fedora" ]] && exit 0
+[[ "$(omarchy-distro)" == fedora* ]] && exit 0
 
 omarchy-hw-pci 8086:e440 || exit 0
 [[ -x /usr/bin/omarchy-network-wifi-powersave ]] || exit 0

@@ -1,0 +1,253 @@
+#!/usr/bin/python3
+# omarchy:summary=Read a page, a file or the clipboard aloud (Azure neural voice)
+# omarchy:args=[url|file|-] [--clipboard] [--voice V] [--speed S] [--out mp3]
+# omarchy:examples=omarchy read https://example.com | omarchy read --clipboard | omarchy read ~/Lessons/latest.html
+# omarchy:group=audio
+"""Read a web page, an HTML/Markdown file, or the clipboard aloud.
+
+Text is extracted, spoken with an Azure neural voice through edge-tts
+(en-GB-SoniaNeural by default — the same voice speech-dispatcher uses), and
+played in chunks as they are synthesized, so the first sentence starts in a
+couple of seconds instead of waiting for a whole page.
+
+    omarchy read https://example.com/article
+    omarchy read ~/Lessons/2026-12-11-history.html
+    omarchy read --clipboard                 # whatever wl-paste returns
+    omarchy read - --speed 1.3 < notes.txt
+    omarchy read https://… --out /tmp/page.mp3   # no playback, just the file
+"""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+# The image vendors edge-tts in a venv; a per-user `uv tool install` lands in
+# ~/.local/bin. First hit wins, so an image rebuild (or a user install) needs no
+# edit here.
+EDGE_TTS_CANDIDATES = (
+    "/usr/bin/edge-tts",
+    "/usr/lib/hurunagus/edge-tts/bin/edge-tts",
+    os.path.expanduser("~/.local/bin/edge-tts"),
+)
+DEFAULT_VOICE = "en-GB-SoniaNeural"
+UA = "Mozilla/5.0 (X11; Linux x86_64) say-page/1.0"
+
+
+def edge_tts() -> str:
+    for candidate in EDGE_TTS_CANDIDATES:
+        if os.access(candidate, os.X_OK):
+            return candidate
+    found = shutil.which("edge-tts")
+    if found:
+        return found
+    sys.exit("say-page: edge-tts not found (looked in %s)" % ", ".join(EDGE_TTS_CANDIDATES))
+
+
+def clipboard() -> str:
+    for cmd in (["wl-paste", "--no-newline"], ["wl-paste"], ["xclip", "-selection", "clipboard", "-o"]):
+        if shutil.which(cmd[0]):
+            out = subprocess.run(cmd, capture_output=True, text=True)
+            if out.returncode == 0 and out.stdout.strip():
+                return out.stdout
+    return ""
+
+
+def fetch(src: str) -> str:
+    if src == "-":
+        return sys.stdin.read()
+    if src == "@clipboard":
+        return clipboard()
+    if re.match(r"^https?://", src):
+        req = urllib.request.Request(src, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=45) as r:
+            raw = r.read()
+        return raw.decode(r.headers.get_content_charset() or "utf-8", "replace")
+    with open(os.path.expanduser(src), encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def strip_markdown(text: str) -> str:
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.M)
+    text = re.sub(r"^\s*[*+-]\s+", "", text, flags=re.M)
+    text = re.sub(r"\*{1,3}", "", text)
+    return text
+
+
+def html_to_text(html: str) -> str:
+    """html2text keeps list/heading structure; the tag-strip is the fallback."""
+    if shutil.which("html2text"):
+        proc = subprocess.run(
+            ["html2text", "--body-width=0", "-"],
+            input=html, capture_output=True, text=True, timeout=120,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout
+    text = re.sub(r"(?is)<(script|style|nav|footer|header)[^>]*>.*?</\1>", " ", html)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    return text.replace("&nbsp;", " ").replace("&amp;", "&")
+
+
+def clean(text: str) -> str:
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.splitlines()]
+    out, blank = [], False
+    for ln in lines:
+        if not ln:
+            if not blank and out:
+                out.append("")
+            blank = True
+            continue
+        blank = False
+        out.append(ln)
+    return "\n".join(out).strip()
+
+
+def split_for_speech(text: str, limit: int = 420) -> list:
+    """Pack whole sentences into ~limit-char chunks (never mid-sentence)."""
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks, cur = [], ""
+    for s in sentences:
+        if cur and len(cur) + len(s) + 1 > limit:
+            chunks.append(cur)
+            cur = s
+        else:
+            cur = f"{cur} {s}".strip()
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def play_command(speed: float):
+    if speed != 1.0 and shutil.which("mpv"):
+        return ["mpv", "--no-video", "--really-quiet", f"--speed={speed}", "--"]
+    if shutil.which("paplay"):
+        return ["paplay"]
+    if shutil.which("pw-play"):
+        return ["pw-play"]
+    if shutil.which("mpv"):
+        return ["mpv", "--no-video", "--really-quiet", f"--speed={speed}", "--"]
+    return None
+
+
+def probe_duration(path: str) -> float:
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", path],
+            capture_output=True, text=True, timeout=60,
+        ).stdout.strip()
+        return float(out)
+    except (ValueError, subprocess.SubprocessError):
+        return 0.0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Read a page, file or clipboard aloud.")
+    ap.add_argument("source", nargs="?", help="URL, file path, or - for stdin")
+    ap.add_argument("--clipboard", action="store_true",
+                    help="read the clipboard instead of a file or URL")
+    ap.add_argument("--voice", default=DEFAULT_VOICE)
+    ap.add_argument("--speed", type=float, default=1.0,
+                    help="playback speed (mpv path; default 1.0)")
+    ap.add_argument("--out", metavar="MP3", help="write the mp3 here, do not play")
+    ap.add_argument("--keep", action="store_true", help="keep the temp files")
+    ap.add_argument("--text-only", action="store_true",
+                    help="print the extracted text and stop (no speech)")
+    ap.add_argument("--no-play", action="store_true",
+                    help="synthesize every chunk but play nothing (timing check)")
+    args = ap.parse_args()
+
+    if args.clipboard:
+        args.source = "@clipboard"
+    if not args.source:
+        ap.error("give a url/file, - for stdin, or --clipboard")
+
+    raw = fetch(args.source)
+    if args.source == "@clipboard":
+        text = strip_markdown(clean(raw))
+    elif args.source.endswith(".md"):
+        text = strip_markdown(raw)
+    else:
+        # html2text renders <h2> as "## " and <li> as "* ", and code spans keep
+        # their backticks — strip_markdown takes those out so the voice reads the
+        # words instead of the punctuation.
+        text = strip_markdown(html_to_text(raw))
+    text = clean(text)
+    if not text:
+        print("say-page: nothing to read", file=sys.stderr)
+        return 1
+
+    words = len(text.split())
+    print(f"say-page: {words} words (~{words / 150:.1f} min at reading pace)",
+          file=sys.stderr)
+    if args.text_only:
+        print(text)
+        return 0
+
+    tmpdir = tempfile.mkdtemp(prefix="say-page.")
+    tts = edge_tts()
+
+    if args.out:
+        proc = subprocess.run(
+            [tts, "-t", text, "--voice", args.voice,
+             "--write-media", args.out, "--no-progress"],
+            capture_output=True, text=True,
+        )
+        if proc.returncode != 0 or not os.path.exists(args.out) or os.path.getsize(args.out) == 0:
+            print("say-page: edge-tts failed:\n" + (proc.stderr or "")[-800:], file=sys.stderr)
+            return 1
+        print(os.path.abspath(args.out))
+        return 0
+
+    # Speak in chunks and play each as soon as it is ready: edge-tts needs roughly
+    # half the audio's length to synthesize (measured 3m45 for an 8m20 page), so a
+    # whole-page request sits silent for minutes before the first word.
+    chunks = split_for_speech(text)
+    player = play_command(args.speed)
+    if player is None:
+        print("say-page: no player found (paplay / pw-play / mpv)", file=sys.stderr)
+        return 1
+
+    print(f"say-page: {len(chunks)} chunks", file=sys.stderr)
+    for i, chunk in enumerate(chunks, 1):
+        mp3 = os.path.join(tmpdir, f"c{i:03d}.mp3")
+        wav = os.path.join(tmpdir, f"c{i:03d}.wav")
+        proc = subprocess.run(
+            [tts, "-t", chunk, "--voice", args.voice,
+             "--write-media", mp3, "--no-progress"],
+            capture_output=True, text=True,
+        )
+        if proc.returncode != 0 or not os.path.exists(mp3) or os.path.getsize(mp3) == 0:
+            print(f"say-page: chunk {i} failed:\n" + (proc.stderr or "")[-500:],
+                  file=sys.stderr)
+            break
+        conv = subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", "-i", mp3,
+             "-ac", "1", "-ar", "24000", wav],
+            capture_output=True, text=True,
+        )
+        audio = wav if conv.returncode == 0 else mp3
+        if args.no_play:
+            print(f"  chunk {i}: {len(chunk.split())} words, "
+                  f"{probe_duration(audio):.1f}s", file=sys.stderr)
+        else:
+            subprocess.run(player + [audio])
+        os.unlink(mp3)
+        if os.path.exists(wav):
+            os.unlink(wav)
+
+    if not args.keep:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

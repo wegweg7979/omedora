@@ -51,17 +51,12 @@ for bin in omarchy-channel-set omarchy-refresh-pacman; do
   fi
 done
 
-# The boot splash coloring is the silent no-op (theme switch and first-run call
-# it). Omarchy 4.6 replaced the omarchy-plymouth-* commands with it.
-for bin in omarchy-theme-set-splash omarchy-theme-set-splash-colors; do
-  rc=$(run fedora "$ROOT/bin/$bin" 1a1b26 c0caf5 a8cd76 f7768e)
-  assert_equals "$bin: Fedora exits 0" "0" "$rc"
-  if log_has sudo || log_has pkexec || log_has mkinitcpio; then
-    cat "$MOCK_LOG" >&2; fail "$bin: Fedora asks for no root and rebuilds nothing"
-  else
-    pass "$bin: Fedora asks for no root and rebuilds nothing"
-  fi
-done
+# omarchy-theme-set-splash / -colors are NOT Fedora-gated: the Fedora images
+# that run Omarchy's greetd login screen and the plymouth `omarchy` theme use
+# them to repaint /var/lib/omarchy/login/{colors,shutdown.png} on every theme
+# switch, and omedora-settings ships the omarchy-theme-splash sudoers grant.
+# They are byte-identical to upstream here, so there is no archism gate to
+# assert (a gate assertion used to live here; removing the gates retired it).
 
 # --- install gates: Fedora dispatches to dnf names, not pacman --------------
 # A reader is present, so setup gets past its hardware check on any host.

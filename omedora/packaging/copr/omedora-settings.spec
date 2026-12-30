@@ -317,7 +317,13 @@ install -Dpm644 etc/profile.d/omarchy.sh %{buildroot}%{_sysconfdir}/profile.d/om
 # a terminal, which omarchy update's single authorization relies on now that
 # Omarchy no longer revokes the timestamp between steps.
 install -d %{buildroot}%{_sysconfdir}/sudoers.d
-for f in omarchy-dns omarchy-network-speedtest omarchy-passwd-tries omarchy-sudo-timeout omarchy-theme-browser omarchy-tzupdate; do
+# omarchy-theme-splash (4.6): the four-colour grant omarchy-theme-set-splash
+# uses to repaint the boot splash, login screen and shutdown icon on every
+# theme switch. Unlike omarchy-locale-generate this one is shipped on Fedora
+# too: the Fedora images that run Omarchy's greetd login screen and the
+# Hurunagus plymouth theme write /var/lib/omarchy/login/colors through it, and
+# the arguments are spelled out as six hex digits so the grant cannot stretch.
+for f in omarchy-dns omarchy-network-speedtest omarchy-passwd-tries omarchy-sudo-timeout omarchy-theme-browser omarchy-theme-splash omarchy-tzupdate; do
   install -pm440 "etc/sudoers.d/$f" "%{buildroot}%{_sysconfdir}/sudoers.d/$f"
 done
 install -Dpm644 etc/sudoers.d/omarchy-locale-generate \
@@ -489,6 +495,7 @@ desktop-file-validate %{buildroot}%{_datadir}/wayland-sessions/omedora.desktop
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-passwd-tries
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-sudo-timeout
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-theme-browser
+%config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-theme-splash
 %config(noreplace) %{_sysconfdir}/sudoers.d/omarchy-tzupdate
 %config(noreplace) %{_sysconfdir}/sysctl.d/90-omarchy-file-watchers.conf
 %config(noreplace) %{_sysconfdir}/sysctl.d/99-omarchy-sysctl.conf
